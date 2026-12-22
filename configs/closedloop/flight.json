@@ -1,0 +1,25 @@
+{
+  "description": "Closed-loop flight with the REGAIN estimator on the Jetson Xavier NX. 'link': settings of the desktop relay and the board host. The C270 camera calibration, JPEG tables and IMU noise come from configs/regain/c270_camera.json; observation noise, filter, joint-initialization and matcher settings from configs/regain/.",
+  "method": "REGAIN",
+  "link": {
+    "control_port": 5656,
+    "image_port": 5657,
+    "listen_address": "0.0.0.0",
+    "accept_timeout_s": 300,
+    "board_ready_timeout_s": 170,
+    "board_lock_wait_s": 30,
+    "matcher_ready_timeout_s": 240,
+    "matcher_timeout_s": 60,
+    "initialization_timeout_s": 90,
+    "request_wait_s": 0.0,
+    "catchup_tracking": true,
+    "preload_cuda": true,
+    "output_max_age_ms": 250,
+    "health_max_age_ms": 150,
+    "variance_floor": 0.0001,
+    "stop_phases": ["LAND_HANDOVER", "LAND", "DONE", "FAILED"],
+    "native_logs": false,
+    "board_wall_limit_s": 4500,
+    "finish_timeout_s": 40
+  }
+}

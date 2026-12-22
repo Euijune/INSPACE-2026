@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "note": "Simulation routes flown in Gazebo. 'route' and 'profile' are relative to REGAIN_DATA (see scripts/data_links/sim.tsv). Keys are the route IDs used in the data; 'thesis_name' is the name used in the thesis text. 'gnss_seed' seeds the GNSS error process and is the same for every repetition and method on a route. 'altitude_m' is the takeoff and hold height above the launch point. 'takeoff_pad' adds a 4 m run-local launch box (Korean environments). 'registered': false accepts a route that is not listed in its environment manifest. 'profile' replaces the constant-speed, constant-altitude ROUTE with a frozen speed and altitude profile.",
+  "defaults": {
+    "arrival_radius_m": 15.0,
+    "speed_m_s": 10.0,
+    "route_timeout_s": 1200.0,
+    "landing_timeout_s": 240.0,
+    "initialization_timeout_s": 90
+  },
+  "routes": {
+    "KHU_R1": {
+      "thesis_name": "KHU R1",
+      "route": "environments/khu/routes/campus_gis_8192_scurve_r1/route.json",
+      "gnss_seed": 7401, "altitude_m": 80.0, "takeoff_pad": true
+    },
+    "KHU_R4": {
+      "thesis_name": "KHU R4",
+      "route": "environments/khu/routes/campus_gis_8192_open_arc_r4/route.json",
+      "gnss_seed": 7402, "altitude_m": 80.0, "takeoff_pad": true
+    },
+    "KHU_R5": {
+      "thesis_name": "KHU R2",
+      "route": "environments/khu/routes/campus_gis_8192_khuisa_r5/route.json",
+      "gnss_seed": 7403, "altitude_m": 100.0, "takeoff_pad": true
+    },
+    "KHU_R6": {
+      "thesis_name": "KHU R3",
+      "route": "environments/khu/routes/campus_gis_8192_khuisa_r6/route.json",
+      "gnss_seed": 7404, "altitude_m": 100.0, "takeoff_pad": true
+    },
+    "AMvalley_R1": {
+      "thesis_name": "AMvalley R1",
+      "route": "environments/uavscenes_amvalley/routes/uavscenes_amvalley_r1/route.json",
+      "gnss_seed": 7405, "altitude_m": 130.0, "takeoff_pad": false
+    },
+    "HKairport_R1": {
+      "thesis_name": "HKairport R1",
+      "route": "environments/uavscenes_hkairport/routes/uavscenes_hkairport_r1/route.json",
+      "gnss_seed": 7406, "altitude_m": 80.0, "takeoff_pad": false
+    },
+    "HKisland_R1": {
+      "thesis_name": "HKisland R1",
+      "route": "environments/uavscenes_hkisland/routes/uavscenes_hkisland_r1/route.json",
+      "gnss_seed": 7407, "altitude_m": 80.0, "takeoff_pad": false
+    },
+    "AMtown": {
+      "thesis_name": "AMtown R1",
+      "route": "environments/uavscenes_amtown/routes/uavscenes_amtown_r1/route.json",
+      "gnss_seed": 7421, "altitude_m": 80.0, "takeoff_pad": false
+    },
+    "Jeju": {
+      "thesis_name": "Jeju R1",
+      "route": "environments/jeju/routes/jeju_gis_8192_h74_confirm_triangle/route.json",
+      "gnss_seed": 7422, "altitude_m": 100.0, "takeoff_pad": true, "registered": false
+    },
+    "Yeongdeungpo": {
+      "thesis_name": "Yeongdeungpo R1",
+      "route": "environments/yeongdeungpo/routes/yeongdeungpo_gis_8192_h74_confirm_quadrilateral/route.json",
+      "gnss_seed": 7423, "altitude_m": 100.0, "takeoff_pad": true, "registered": false
+    },
+    "KHU_R4_variable": {
+      "thesis_name": "KHU R4 (varying speed and altitude)",
+      "route": "environments/khu/routes/campus_gis_8192_open_arc_r4/route.json",
+      "profile": "routes/profiles/campus_gis_8192_open_arc_r4.json",
+      "gnss_seed": 7402, "altitude_m": 80.0, "takeoff_pad": true
+    },
+    "KHU_R6_variable": {
+      "thesis_name": "KHU R3 (varying speed and altitude)",
+      "route": "environments/khu/routes/campus_gis_8192_khuisa_r6/route.json",
+      "profile": "routes/profiles/campus_gis_8192_khuisa_r6.json",
+      "gnss_seed": 7404, "altitude_m": 100.0, "takeoff_pad": true
+    },
+    "AMvalley_R1_variable": {
+      "thesis_name": "AMvalley R1 (varying speed and altitude)",
+      "route": "environments/uavscenes_amvalley/routes/uavscenes_amvalley_r1/route.json",
+      "profile": "routes/profiles/uavscenes_amvalley_r1.json",
+      "gnss_seed": 7405, "altitude_m": 130.0, "takeoff_pad": false
+    },
+    "AMtown_R4": {
+      "thesis_name": "AMtown R2",
+      "route": "environments/uavscenes_amtown/routes/uavscenes_amtown_r1/route.json",
+      "profile": "routes/profiles/uavscenes_amtown_r4.json",
+      "gnss_seed": 7421, "altitude_m": 80.0, "takeoff_pad": false
+    },
+    "HKairport_R5": {
+      "thesis_name": "HKairport R2",
+      "route": "environments/uavscenes_hkairport/routes/uavscenes_hkairport_r1/route.json",
+      "profile": "routes/profiles/uavscenes_hkairport_r5.json",
+      "gnss_seed": 7406, "altitude_m": 80.0, "takeoff_pad": false
+    },
+    "HKisland_R4": {
+      "thesis_name": "HKisland R2",
+      "route": "environments/uavscenes_hkisland/routes/uavscenes_hkisland_r1/route.json",
+      "profile": "routes/profiles/uavscenes_hkisland_r4.json",
+      "gnss_seed": 7407, "altitude_m": 80.0, "takeoff_pad": false
+    }
+  }
+}

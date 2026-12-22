@@ -1,0 +1,18 @@
+{
+  "description": "Closed-loop GeoVINS† flight on the Jetson Xavier NX: settings of the desktop relay (geovins/relay.py) and the board host (geovins/board_flight.py).",
+  "link": {
+    "control_port": 5656,
+    "image_port": 5657,
+    "listen_address": "0.0.0.0",
+    "accept_timeout_s": 300,
+    "board_ready_timeout_s": 170,
+    "matcher_timeout_s": 60,
+    "output_max_age_ms": 250,
+    "health_max_age_ms": 150,
+    "variance_floor": 0.0001,
+    "stop_phases": ["LAND_HANDOVER", "LAND", "DONE", "FAILED"],
+    "native_input_log": true,
+    "board_wall_limit_s": 4590,
+    "finish_timeout_s": 40
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "default_profile": "c270_dfov55_1280x720",
+  "profiles": {
+    "c270_dfov55_1280x720": {
+      "horizontal_fov_deg": 48.808874951732385,
+      "width": 1280,
+      "height": 720,
+      "rate_hz": 30.0,
+      "purpose": "Logitech C270 (55 deg diagonal FOV version) without lens calibration. The 55 deg diagonal is taken over the 1280x720 image, so HFOV = 48.8089 deg, pinhole, zero distortion, fx = fy = 1410.6 px, VFOV 28.6 deg. 1280x720 is the centre crop of the 1280x960 sensor (MJPG mode)."
+    }
+  }
+}

@@ -1,0 +1,953 @@
+diff --git a/ov_init/src/init/InertialInitializer.cpp b/ov_init/src/init/InertialInitializer.cpp
+index 5f9efeb..59cf67d 100644
+--- a/ov_init/src/init/InertialInitializer.cpp
++++ b/ov_init/src/init/InertialInitializer.cpp
+@@ -77,7 +77,7 @@ void InertialInitializer::feed_imu(const ov_core::ImuData &message, double oldes
+ }
+ 
+ bool InertialInitializer::initialize(double &timestamp, Eigen::MatrixXd &covariance, std::vector<std::shared_ptr<ov_type::Type>> &order,
+-                                     std::shared_ptr<ov_type::IMU> t_imu, bool wait_for_jerk) {
++                                     std::shared_ptr<ov_type::IMU> t_imu, bool wait_for_jerk, double newest_cam_time_override) {
+ 
+   // Get the newest and oldest timestamps we will try to initialize between!
+   double newest_cam_time = -1;
+@@ -88,6 +88,8 @@ bool InertialInitializer::initialize(double &timestamp, Eigen::MatrixXd &covaria
+       }
+     }
+   }
++  // If disparity is zero or negative, static initialization does not need feature tracks.
++  newest_cam_time = std::max(newest_cam_time, newest_cam_time_override);
+   double oldest_time = newest_cam_time - params.init_window_time - 0.10;
+   if (newest_cam_time < 0 || oldest_time < 0) {
+     return false;
+diff --git a/ov_init/src/init/InertialInitializer.h b/ov_init/src/init/InertialInitializer.h
+index 9269a9d..3e900fa 100644
+--- a/ov_init/src/init/InertialInitializer.h
++++ b/ov_init/src/init/InertialInitializer.h
+@@ -92,10 +92,11 @@ public:
+    * @param[out] order Order of the covariance matrix
+    * @param[out] t_imu Our imu type (need to have correct ids)
+    * @param wait_for_jerk If true we will wait for a "jerk"
++   * @param newest_cam_time_override Latest camera timestamp when no feature tracks exist yet
+    * @return True if we have successfully initialized our system
+    */
+   bool initialize(double &timestamp, Eigen::MatrixXd &covariance, std::vector<std::shared_ptr<ov_type::Type>> &order,
+-                  std::shared_ptr<ov_type::IMU> t_imu, bool wait_for_jerk = true);
++                  std::shared_ptr<ov_type::IMU> t_imu, bool wait_for_jerk = true, double newest_cam_time_override = -1.0);
+ 
+ protected:
+   /// Initialization parameters
+diff --git a/ov_init/src/init/InertialInitializerOptions.h b/ov_init/src/init/InertialInitializerOptions.h
+index 47d1c3b..2a6c5b1 100644
+--- a/ov_init/src/init/InertialInitializerOptions.h
++++ b/ov_init/src/init/InertialInitializerOptions.h
+@@ -162,12 +162,6 @@ struct InertialInitializerOptions {
+       PRINT_ERROR(RED "  init_dyn_use = %d\n" RESET, init_dyn_use);
+       std::exit(EXIT_FAILURE);
+     }
+-    if (init_max_disparity <= 0.0 && !init_dyn_use) {
+-      PRINT_ERROR(RED "need to have an DISPARITY threshold for static initialization!\n" RESET);
+-      PRINT_ERROR(RED "  init_max_disparity = %.3f\n" RESET, init_max_disparity);
+-      PRINT_ERROR(RED "  init_dyn_use = %d\n" RESET, init_dyn_use);
+-      std::exit(EXIT_FAILURE);
+-    }
+     PRINT_DEBUG("  - init_dyn_use: %d\n", init_dyn_use);
+     PRINT_DEBUG("  - init_dyn_mle_opt_calib: %d\n", init_dyn_mle_opt_calib);
+     PRINT_DEBUG("  - init_dyn_mle_max_iter: %d\n", init_dyn_mle_max_iter);
+@@ -414,4 +408,4 @@ struct InertialInitializerOptions {
+ 
+ } // namespace ov_init
+ 
+-#endif // OV_INIT_INERTIALINITIALIZEROPTIONS_H
+\ No newline at end of file
++#endif // OV_INIT_INERTIALINITIALIZEROPTIONS_H
+diff --git a/ov_msckf/src/core/VioManager.h b/ov_msckf/src/core/VioManager.h
+index 3fd7089..f176e57 100644
+--- a/ov_msckf/src/core/VioManager.h
++++ b/ov_msckf/src/core/VioManager.h
+@@ -98,6 +98,10 @@ public:
+   /// If we are initialized or not
+   bool initialized() { return is_initialized_vio && timelastupdate != -1; }
+ 
++  /// Whether IMU initialization succeeded, including stationary ZUPT-only operation.
++  /// Odometry can propagate this state before the first visual feature update.
++  bool imu_initialized() const { return is_initialized_vio; }
++
+   /// Timestamp that the system was initialized at
+   double initialized_time() { return startup_time; }
+ 
+diff --git a/ov_msckf/src/core/VioManagerHelper.cpp b/ov_msckf/src/core/VioManagerHelper.cpp
+index 48198bc..100cd91 100644
+--- a/ov_msckf/src/core/VioManagerHelper.cpp
++++ b/ov_msckf/src/core/VioManagerHelper.cpp
+@@ -93,7 +93,8 @@ bool VioManager::try_to_initialize(const ov_core::CameraData &message) {
+ 
+   // Run the initialization in a second thread so it can go as slow as it desires
+   thread_init_running = true;
+-  std::thread thread([&] {
++  const double init_camera_timestamp = message.timestamp;
++  std::thread thread([&, init_camera_timestamp] {
+     // Returns from our initializer
+     double timestamp;
+     Eigen::MatrixXd covariance;
+@@ -104,7 +105,7 @@ bool VioManager::try_to_initialize(const ov_core::CameraData &message) {
+     // We will wait for a jerk if we do not have the zero velocity update enabled
+     // Otherwise we can initialize right away as the zero velocity will handle the stationary case
+     bool wait_for_jerk = (updaterZUPT == nullptr);
+-    bool success = initializer->initialize(timestamp, covariance, order, state->_imu, wait_for_jerk);
++    bool success = initializer->initialize(timestamp, covariance, order, state->_imu, wait_for_jerk, init_camera_timestamp);
+ 
+     // If we have initialized successfully we will set the covariance and state elements as needed
+     // TODO: set the clones and SLAM features here so we can start updating right away...
+diff --git a/ov_msckf/src/ros/ROS2Visualizer.cpp b/ov_msckf/src/ros/ROS2Visualizer.cpp
+index e91cd74..fba46ef 100644
+--- a/ov_msckf/src/ros/ROS2Visualizer.cpp
++++ b/ov_msckf/src/ros/ROS2Visualizer.cpp
+@@ -31,6 +31,9 @@
+ #include "utils/print.h"
+ #include "utils/sensor_data.h"
+ 
++#include <chrono>
++#include <cstdio>
++
+ using namespace ov_core;
+ using namespace ov_type;
+ using namespace ov_msckf;
+@@ -38,6 +41,11 @@ using namespace ov_msckf;
+ ROS2Visualizer::ROS2Visualizer(std::shared_ptr<rclcpp::Node> node, std::shared_ptr<VioManager> app, std::shared_ptr<Simulator> sim)
+     : _node(node), _app(app), _sim(sim), thread_update_running(false) {
+ 
++  const bool enable_relative_motion_export = node->has_parameter("enable_relative_motion_export")
++      ? node->get_parameter("enable_relative_motion_export").as_bool()
++      : node->declare_parameter<bool>("enable_relative_motion_export", false);
++  if (enable_relative_motion_export) relative_motion_export.reset(new RelativeMotionRosExport(node));
++
+   // Setup our transform broadcaster
+   mTfBr = std::make_shared<tf2_ros::TransformBroadcaster>(node);
+ 
+@@ -149,14 +157,49 @@ ROS2Visualizer::ROS2Visualizer(std::shared_ptr<rclcpp::Node> node, std::shared_p
+ 
+   // Start thread for the image publishing
+   if (_app->get_params().use_multi_threading_pubs) {
+-    std::thread thread([&] {
++    publisher_thread = std::thread([this] {
+       rclcpp::Rate loop_rate(20);
+-      while (rclcpp::ok()) {
++      while (!publisher_stop_requested.load() && rclcpp::ok()) {
+         publish_images();
+         loop_rate.sleep();
+       }
+     });
+-    thread.detach();
++  }
++}
++
++ROS2Visualizer::~ROS2Visualizer() {
++  stop_publisher_thread();
++}
++
++void ROS2Visualizer::stop_publisher_thread() {
++  publisher_stop_requested.store(true);
++  if (publisher_thread.joinable()) {
++    publisher_thread.join();
++  }
++}
++
++int64_t ROS2Visualizer::evaluation_wall_ns() const {
++  return std::chrono::duration_cast<std::chrono::nanoseconds>(
++      std::chrono::steady_clock::now().time_since_epoch()).count();
++}
++
++int64_t ROS2Visualizer::evaluation_sim_us() const {
++  return _node->get_clock()->now().nanoseconds() / 1000;
++}
++
++std::string ROS2Visualizer::next_camera_input_id(int64_t timestamp_sample_us) {
++  return "camera:" + std::to_string(timestamp_sample_us) + ":" +
++         std::to_string(evaluation_camera_sequence.fetch_add(1));
++}
++
++void ROS2Visualizer::emit_evaluation_timing(const std::string &payload, bool flush) {
++  if (!evaluation_timing) {
++    return;
++  }
++  std::lock_guard<std::mutex> lock(evaluation_timing_mtx);
++  std::fprintf(stdout, "[EVAL_OP] %s\n", payload.c_str());
++  if (flush) {
++    std::fflush(stdout);
+   }
+ }
+ 
+@@ -165,6 +208,11 @@ void ROS2Visualizer::setup_subscribers(std::shared_ptr<ov_core::YamlParser> pars
+   // We need a valid parser
+   assert(parser != nullptr);
+ 
++  if (!_node->has_parameter("evaluation_timing")) {
++    _node->declare_parameter<bool>("evaluation_timing", false);
++  }
++  _node->get_parameter<bool>("evaluation_timing", evaluation_timing);
++
+   // Create imu subscriber (handle legacy ros param info)
+   std::string topic_imu;
+   _node->declare_parameter<std::string>("topic_imu", "/imu0");
+@@ -200,6 +248,11 @@ void ROS2Visualizer::setup_subscribers(std::shared_ptr<ov_core::YamlParser> pars
+     PRINT_INFO("subscribing to cam (stereo): %s\n", cam_topic0.c_str());
+     PRINT_INFO("subscribing to cam (stereo): %s\n", cam_topic1.c_str());
+   } else {
++    // Large image fragments need reliable delivery. Bound pending images so
++    // replay and live inputs cannot accumulate an unbounded camera backlog.
++    if (!_node->has_parameter("camera_queue_depth")) {
++      _node->declare_parameter<int>("camera_queue_depth", 1);
++    }
+     // Now we should add any non-stereo callbacks here
+     for (int i = 0; i < _app->get_params().state_options.num_cameras; i++) {
+       // read in the topic
+@@ -207,11 +260,10 @@ void ROS2Visualizer::setup_subscribers(std::shared_ptr<ov_core::YamlParser> pars
+       _node->declare_parameter<std::string>("topic_camera" + std::to_string(i), "/cam" + std::to_string(i) + "/image_raw");
+       _node->get_parameter("topic_camera" + std::to_string(i), cam_topic);
+       parser->parse_external("relative_config_imucam", "cam" + std::to_string(i), "rostopic", cam_topic);
+-      // create subscriber
+-      // auto sub = _node->create_subscription<sensor_msgs::msg::Image>(
+-      //    cam_topic, rclcpp::SensorDataQoS(), std::bind(&ROS2Visualizer::callback_monocular, this, std::placeholders::_1, i));
+       auto sub = _node->create_subscription<sensor_msgs::msg::Image>(
+-          cam_topic, 10, [this, i](const sensor_msgs::msg::Image::SharedPtr msg0) { callback_monocular(msg0, i); });
++          cam_topic, rclcpp::QoS(rclcpp::KeepLast(
++              _node->get_parameter("camera_queue_depth").as_int())).reliable(),
++          [this, i](const sensor_msgs::msg::Image::SharedPtr msg0) { callback_monocular(msg0, i); });
+       subs_cam.push_back(sub);
+       PRINT_INFO("subscribing to cam (mono): %s\n", cam_topic.c_str());
+     }
+@@ -268,8 +320,10 @@ void ROS2Visualizer::visualize() {
+ 
+ void ROS2Visualizer::visualize_odometry(double timestamp) {
+ 
+-  // Return if we have not inited and a second has passes
+-  if (!_app->initialized() || (timestamp - _app->initialized_time()) < 1)
++  // A stationary ZUPT-initialized IMU state is valid for propagation even
++  // before the first visual feature update. Publish it so ground alignment
++  // does not depend on an accidental ZUPT rejection before takeoff.
++  if (!_app->imu_initialized() || (timestamp - _app->initialized_time()) < 1)
+     return;
+ 
+   // Get fast propagate state at the desired timestamp
+@@ -433,6 +487,13 @@ void ROS2Visualizer::visualize_final() {
+   // Print the total time
+   rT2 = boost::posix_time::microsec_clock::local_time();
+   PRINT_INFO(REDPURPLE "TIME: %.3f seconds\n\n" RESET, (rT2 - rT1).total_microseconds() * 1e-6);
++  emit_evaluation_timing(
++      "{\"event\":\"stream_closed\",\"counts\":{\"camera_input\":" +
++      std::to_string(evaluation_camera_input_count.load()) +
++      ",\"selected\":" + std::to_string(evaluation_camera_selected_count.load()) +
++      ",\"rate_drop\":" + std::to_string(evaluation_camera_rate_drop_count.load()) +
++      ",\"conversion_error\":" + std::to_string(evaluation_camera_conversion_error_count.load()) +
++      ",\"operation_complete\":" + std::to_string(evaluation_visual_operation_count.load()) + "}}", true);
+ }
+ 
+ void ROS2Visualizer::callback_inertial(const sensor_msgs::msg::Imu::SharedPtr msg) {
+@@ -459,8 +520,8 @@ void ROS2Visualizer::callback_inertial(const sensor_msgs::msg::Imu::SharedPtr ms
+ 
+     // Count how many unique image streams
+     std::map<int, bool> unique_cam_ids;
+-    for (const auto &cam_msg : camera_queue) {
+-      unique_cam_ids[cam_msg.sensor_ids.at(0)] = true;
++    for (const auto &cam_operation : camera_queue) {
++      unique_cam_ids[cam_operation.measurement.sensor_ids.at(0)] = true;
+     }
+ 
+     // If we do not have enough unique cameras then we need to wait
+@@ -472,10 +533,26 @@ void ROS2Visualizer::callback_inertial(const sensor_msgs::msg::Imu::SharedPtr ms
+       // Loop through our queue and see if we are able to process any of our camera measurements
+       // We are able to process if we have at least one IMU measurement greater than the camera time
+       double timestamp_imu_inC = message.timestamp - _app->get_state()->_calib_dt_CAMtoIMU->value()(0);
+-      while (!camera_queue.empty() && camera_queue.at(0).timestamp < timestamp_imu_inC) {
++      while (!camera_queue.empty() && camera_queue.at(0).measurement.timestamp < timestamp_imu_inC) {
+         auto rT0_1 = boost::posix_time::microsec_clock::local_time();
+-        double update_dt = 100.0 * (timestamp_imu_inC - camera_queue.at(0).timestamp);
+-        _app->feed_measurement_camera(camera_queue.at(0));
++        const CameraOperation &operation = camera_queue.at(0);
++        double update_dt = 100.0 * (timestamp_imu_inC - operation.measurement.timestamp);
++        const int64_t start_wall_ns = evaluation_wall_ns();
++        if (relative_motion_export && _app->imu_initialized())
++          relative_motion_export->process(_app->get_state(), false);
++        _app->feed_measurement_camera(operation.measurement);
++        if (relative_motion_export && _app->imu_initialized())
++          relative_motion_export->process(_app->get_state(), true);
++        const int64_t end_wall_ns = evaluation_wall_ns();
++        emit_evaluation_timing(
++            "{\"event\":\"operation_complete\",\"operation_kind\":\"openvins_visual_update\",\"input_id\":\"" +
++            operation.input_id + "\",\"operation_id\":\"visual:" + operation.input_id +
++            "\",\"timestamp_sample_us\":" + std::to_string(operation.timestamp_sample_us) +
++            ",\"received_sim_us\":" + std::to_string(operation.received_sim_us) +
++            ",\"received_wall_ns\":" + std::to_string(operation.received_wall_ns) +
++            ",\"start_wall_ns\":" + std::to_string(start_wall_ns) +
++            ",\"end_wall_ns\":" + std::to_string(end_wall_ns) + "}");
++        evaluation_visual_operation_count.fetch_add(1);
+         visualize();
+         camera_queue.pop_front();
+         auto rT0_2 = boost::posix_time::microsec_clock::local_time();
+@@ -499,8 +576,19 @@ void ROS2Visualizer::callback_monocular(const sensor_msgs::msg::Image::SharedPtr
+ 
+   // Check if we should drop this image
+   double timestamp = msg0->header.stamp.sec + msg0->header.stamp.nanosec * 1e-9;
++  const int64_t timestamp_sample_us = static_cast<int64_t>(msg0->header.stamp.sec) * 1000000 + msg0->header.stamp.nanosec / 1000;
++  const int64_t received_sim_us = evaluation_sim_us();
++  const int64_t received_wall_ns = evaluation_wall_ns();
++  const std::string input_id = next_camera_input_id(timestamp_sample_us);
++  evaluation_camera_input_count.fetch_add(1);
+   double time_delta = 1.0 / _app->get_params().track_frequency;
+   if (camera_last_timestamp.find(cam_id0) != camera_last_timestamp.end() && timestamp < camera_last_timestamp.at(cam_id0) + time_delta) {
++    emit_evaluation_timing("{\"event\":\"camera_input\",\"input_id\":\"" + input_id +
++                           "\",\"timestamp_sample_us\":" + std::to_string(timestamp_sample_us) +
++                           ",\"received_sim_us\":" + std::to_string(received_sim_us) +
++                           ",\"received_wall_ns\":" + std::to_string(received_wall_ns) +
++                           ",\"decision\":\"rate_drop\"}");
++    evaluation_camera_rate_drop_count.fetch_add(1);
+     return;
+   }
+   camera_last_timestamp[cam_id0] = timestamp;
+@@ -511,6 +599,12 @@ void ROS2Visualizer::callback_monocular(const sensor_msgs::msg::Image::SharedPtr
+     cv_ptr = cv_bridge::toCvShare(msg0, sensor_msgs::image_encodings::MONO8);
+   } catch (cv_bridge::Exception &e) {
+     PRINT_ERROR("cv_bridge exception: %s", e.what());
++    emit_evaluation_timing("{\"event\":\"camera_input\",\"input_id\":\"" + input_id +
++                           "\",\"timestamp_sample_us\":" + std::to_string(timestamp_sample_us) +
++                           ",\"received_sim_us\":" + std::to_string(received_sim_us) +
++                           ",\"received_wall_ns\":" + std::to_string(received_wall_ns) +
++                           ",\"decision\":\"conversion_error\"}");
++    evaluation_camera_conversion_error_count.fetch_add(1);
+     return;
+   }
+ 
+@@ -530,8 +624,16 @@ void ROS2Visualizer::callback_monocular(const sensor_msgs::msg::Image::SharedPtr
+ 
+   // append it to our queue of images
+   std::lock_guard<std::mutex> lck(camera_queue_mtx);
+-  camera_queue.push_back(message);
+-  std::sort(camera_queue.begin(), camera_queue.end());
++  camera_queue.push_back({message, input_id, timestamp_sample_us, received_sim_us, received_wall_ns});
++  std::sort(camera_queue.begin(), camera_queue.end(), [](const CameraOperation &left, const CameraOperation &right) {
++    return left.measurement < right.measurement;
++  });
++  emit_evaluation_timing("{\"event\":\"camera_input\",\"input_id\":\"" + input_id +
++                         "\",\"timestamp_sample_us\":" + std::to_string(timestamp_sample_us) +
++                         ",\"received_sim_us\":" + std::to_string(received_sim_us) +
++                         ",\"received_wall_ns\":" + std::to_string(received_wall_ns) +
++                         ",\"decision\":\"selected\"}");
++  evaluation_camera_selected_count.fetch_add(1);
+ }
+ 
+ void ROS2Visualizer::callback_stereo(const sensor_msgs::msg::Image::ConstSharedPtr msg0, const sensor_msgs::msg::Image::ConstSharedPtr msg1,
+@@ -539,8 +641,19 @@ void ROS2Visualizer::callback_stereo(const sensor_msgs::msg::Image::ConstSharedP
+ 
+   // Check if we should drop this image
+   double timestamp = msg0->header.stamp.sec + msg0->header.stamp.nanosec * 1e-9;
++  const int64_t timestamp_sample_us = static_cast<int64_t>(msg0->header.stamp.sec) * 1000000 + msg0->header.stamp.nanosec / 1000;
++  const int64_t received_sim_us = evaluation_sim_us();
++  const int64_t received_wall_ns = evaluation_wall_ns();
++  const std::string input_id = next_camera_input_id(timestamp_sample_us);
++  evaluation_camera_input_count.fetch_add(1);
+   double time_delta = 1.0 / _app->get_params().track_frequency;
+   if (camera_last_timestamp.find(cam_id0) != camera_last_timestamp.end() && timestamp < camera_last_timestamp.at(cam_id0) + time_delta) {
++    emit_evaluation_timing("{\"event\":\"camera_input\",\"input_id\":\"" + input_id +
++                           "\",\"timestamp_sample_us\":" + std::to_string(timestamp_sample_us) +
++                           ",\"received_sim_us\":" + std::to_string(received_sim_us) +
++                           ",\"received_wall_ns\":" + std::to_string(received_wall_ns) +
++                           ",\"decision\":\"rate_drop\"}");
++    evaluation_camera_rate_drop_count.fetch_add(1);
+     return;
+   }
+   camera_last_timestamp[cam_id0] = timestamp;
+@@ -551,6 +664,12 @@ void ROS2Visualizer::callback_stereo(const sensor_msgs::msg::Image::ConstSharedP
+     cv_ptr0 = cv_bridge::toCvShare(msg0, sensor_msgs::image_encodings::MONO8);
+   } catch (cv_bridge::Exception &e) {
+     PRINT_ERROR("cv_bridge exception: %s", e.what());
++    emit_evaluation_timing("{\"event\":\"camera_input\",\"input_id\":\"" + input_id +
++                           "\",\"timestamp_sample_us\":" + std::to_string(timestamp_sample_us) +
++                           ",\"received_sim_us\":" + std::to_string(received_sim_us) +
++                           ",\"received_wall_ns\":" + std::to_string(received_wall_ns) +
++                           ",\"decision\":\"conversion_error\"}");
++    evaluation_camera_conversion_error_count.fetch_add(1);
+     return;
+   }
+ 
+@@ -560,6 +679,12 @@ void ROS2Visualizer::callback_stereo(const sensor_msgs::msg::Image::ConstSharedP
+     cv_ptr1 = cv_bridge::toCvShare(msg1, sensor_msgs::image_encodings::MONO8);
+   } catch (cv_bridge::Exception &e) {
+     PRINT_ERROR("cv_bridge exception: %s", e.what());
++    emit_evaluation_timing("{\"event\":\"camera_input\",\"input_id\":\"" + input_id +
++                           "\",\"timestamp_sample_us\":" + std::to_string(timestamp_sample_us) +
++                           ",\"received_sim_us\":" + std::to_string(received_sim_us) +
++                           ",\"received_wall_ns\":" + std::to_string(received_wall_ns) +
++                           ",\"decision\":\"conversion_error\"}");
++    evaluation_camera_conversion_error_count.fetch_add(1);
+     return;
+   }
+ 
+@@ -584,8 +709,16 @@ void ROS2Visualizer::callback_stereo(const sensor_msgs::msg::Image::ConstSharedP
+ 
+   // append it to our queue of images
+   std::lock_guard<std::mutex> lck(camera_queue_mtx);
+-  camera_queue.push_back(message);
+-  std::sort(camera_queue.begin(), camera_queue.end());
++  camera_queue.push_back({message, input_id, timestamp_sample_us, received_sim_us, received_wall_ns});
++  std::sort(camera_queue.begin(), camera_queue.end(), [](const CameraOperation &left, const CameraOperation &right) {
++    return left.measurement < right.measurement;
++  });
++  emit_evaluation_timing("{\"event\":\"camera_input\",\"input_id\":\"" + input_id +
++                         "\",\"timestamp_sample_us\":" + std::to_string(timestamp_sample_us) +
++                         ",\"received_sim_us\":" + std::to_string(received_sim_us) +
++                         ",\"received_wall_ns\":" + std::to_string(received_wall_ns) +
++                         ",\"decision\":\"selected\"}");
++  evaluation_camera_selected_count.fetch_add(1);
+ }
+ 
+ void ROS2Visualizer::publish_state() {
+diff --git a/ov_msckf/src/ros/ROS2Visualizer.h b/ov_msckf/src/ros/ROS2Visualizer.h
+index a737f80..513e8c3 100644
+--- a/ov_msckf/src/ros/ROS2Visualizer.h
++++ b/ov_msckf/src/ros/ROS2Visualizer.h
+@@ -45,19 +45,26 @@
+ #include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+ #include <tf2_ros/transform_broadcaster.h>
+ 
++#include "RelativeMotionRosExport.h"
++
+ #include <atomic>
++#include <cstdint>
++#include <deque>
+ #include <fstream>
+ #include <memory>
+ #include <mutex>
++#include <string>
++#include <thread>
+ 
+ #include <Eigen/Eigen>
+ #include <boost/date_time/posix_time/posix_time.hpp>
+ #include <boost/filesystem.hpp>
+ #include <cv_bridge/cv_bridge.h>
+ 
++#include "utils/sensor_data.h"
++
+ namespace ov_core {
+ class YamlParser;
+-struct CameraData;
+ } // namespace ov_core
+ 
+ namespace ov_msckf {
+@@ -86,6 +93,11 @@ public:
+    */
+   ROS2Visualizer(std::shared_ptr<rclcpp::Node> node, std::shared_ptr<VioManager> app, std::shared_ptr<Simulator> sim = nullptr);
+ 
++  ~ROS2Visualizer();
++
++  /// Stop the asynchronous publisher before ROS-owned resources are released.
++  void stop_publisher_thread();
++
+   /**
+    * @brief Will setup ROS subscribers and callbacks
+    * @param parser Configuration file parser
+@@ -144,6 +156,8 @@ protected:
+   /// Simulator (is nullptr if we are not sim'ing)
+   std::shared_ptr<Simulator> _sim;
+ 
++  std::unique_ptr<RelativeMotionRosExport> relative_motion_export;
++
+   // Our publishers
+   image_transport::Publisher it_pub_tracks, it_pub_loop_img_depth, it_pub_loop_img_depth_color;
+   rclcpp::Publisher<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr pub_poseimu;
+@@ -180,14 +194,37 @@ protected:
+ 
+   // Thread atomics
+   std::atomic<bool> thread_update_running;
++  std::atomic<bool> publisher_stop_requested{false};
++  std::thread publisher_thread;
+ 
+   /// Queue up camera measurements sorted by time and trigger once we have
+   /// exactly one IMU measurement with timestamp newer than the camera measurement
+   /// This also handles out-of-order camera measurements, which is rare, but
+   /// a nice feature to have for general robustness to bad camera drivers.
+-  std::deque<ov_core::CameraData> camera_queue;
++  struct CameraOperation {
++    ov_core::CameraData measurement;
++    std::string input_id;
++    int64_t timestamp_sample_us;
++    int64_t received_sim_us;
++    int64_t received_wall_ns;
++  };
++  std::deque<CameraOperation> camera_queue;
+   std::mutex camera_queue_mtx;
+ 
++  /// Optional, line-oriented operation timing for external evaluation only.
++  void emit_evaluation_timing(const std::string &payload, bool flush = true);
++  int64_t evaluation_wall_ns() const;
++  int64_t evaluation_sim_us() const;
++  std::string next_camera_input_id(int64_t timestamp_sample_us);
++  bool evaluation_timing = false;
++  std::atomic<uint64_t> evaluation_camera_sequence{0};
++  std::atomic<uint64_t> evaluation_camera_input_count{0};
++  std::atomic<uint64_t> evaluation_camera_selected_count{0};
++  std::atomic<uint64_t> evaluation_camera_rate_drop_count{0};
++  std::atomic<uint64_t> evaluation_camera_conversion_error_count{0};
++  std::atomic<uint64_t> evaluation_visual_operation_count{0};
++  std::mutex evaluation_timing_mtx;
++
+   // Last camera message timestamps we have received (mapped by cam id)
+   std::map<int, double> camera_last_timestamp;
+ 
+diff --git a/ov_msckf/src/run_subscribe_msckf.cpp b/ov_msckf/src/run_subscribe_msckf.cpp
+index 6a5b341..a6e9b81 100644
+--- a/ov_msckf/src/run_subscribe_msckf.cpp
++++ b/ov_msckf/src/run_subscribe_msckf.cpp
+@@ -19,6 +19,8 @@
+  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+  */
+ 
++#include <chrono>
++#include <csignal>
+ #include <memory>
+ 
+ #include "core/VioManager.h"
+@@ -40,6 +42,12 @@ std::shared_ptr<VioManager> sys;
+ std::shared_ptr<ROS1Visualizer> viz;
+ #elif ROS_AVAILABLE == 2
+ std::shared_ptr<ROS2Visualizer> viz;
++bool deterministic_execution = true;
++volatile std::sig_atomic_t deterministic_stop_requested = 0;
++
++void request_deterministic_stop(int) {
++  deterministic_stop_requested = 1;
++}
+ #endif
+ 
+ // Main function
+@@ -58,12 +66,18 @@ int main(int argc, char **argv) {
+   nh->param<std::string>("config_path", config_path, config_path);
+ #elif ROS_AVAILABLE == 2
+   // Launch our ros node
+-  rclcpp::init(argc, argv);
++  // The deterministic path performs ordered finalization after the executor
++  // stops. Do not let rclcpp asynchronously invalidate its context first.
++  rclcpp::init(argc, argv, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
+   rclcpp::NodeOptions options;
+   options.allow_undeclared_parameters(true);
+   options.automatically_declare_parameters_from_overrides(true);
+   auto node = std::make_shared<rclcpp::Node>("run_subscribe_msckf", options);
+   node->get_parameter<std::string>("config_path", config_path);
++  if (!node->has_parameter("deterministic_execution")) {
++    node->declare_parameter<bool>("deterministic_execution", true);
++  }
++  node->get_parameter<bool>("deterministic_execution", deterministic_execution);
+ #endif
+ 
+   // Load the config
+@@ -82,7 +96,11 @@ int main(int argc, char **argv) {
+   // Create our VIO system
+   VioManagerOptions params;
+   params.print_and_load(parser);
++#if ROS_AVAILABLE == 2
++  params.use_multi_threading_subs = !deterministic_execution;
++#else
+   params.use_multi_threading_subs = true;
++#endif
+   sys = std::make_shared<VioManager>(params);
+ #if ROS_AVAILABLE == 1
+   viz = std::make_shared<ROS1Visualizer>(nh, sys);
+@@ -106,10 +124,21 @@ int main(int argc, char **argv) {
+   spinner.start();
+   ros::waitForShutdown();
+ #elif ROS_AVAILABLE == 2
+-  // rclcpp::spin(node);
+-  rclcpp::executors::MultiThreadedExecutor executor;
+-  executor.add_node(node);
+-  executor.spin();
++  if (deterministic_execution) {
++    std::signal(SIGINT, request_deterministic_stop);
++    std::signal(SIGTERM, request_deterministic_stop);
++    rclcpp::executors::SingleThreadedExecutor executor;
++    executor.add_node(node);
++    while (!deterministic_stop_requested) {
++      executor.spin_once(std::chrono::milliseconds(100));
++    }
++    executor.remove_node(node);
++  } else {
++    rclcpp::install_signal_handlers(rclcpp::SignalHandlerOptions::All);
++    rclcpp::executors::MultiThreadedExecutor executor;
++    executor.add_node(node);
++    executor.spin();
++  }
+ #endif
+ 
+   // Final visualization
+@@ -117,7 +146,18 @@ int main(int argc, char **argv) {
+ #if ROS_AVAILABLE == 1
+   ros::shutdown();
+ #elif ROS_AVAILABLE == 2
+-  rclcpp::shutdown();
++  // Join the publisher while its node and ROS context are still valid.
++  viz->stop_publisher_thread();
++  if (deterministic_execution) {
++    // The deterministic executor has stopped all callbacks, so its resources
++    // can be released in a defined order before the context is shut down.
++    viz.reset();
++    sys.reset();
++    node.reset();
++  }
++  if (rclcpp::ok()) {
++    rclcpp::shutdown();
++  }
+ #endif
+ 
+   // Done!
+diff --git a/ov_msckf/src/ros/RelativeMotionRosExport.h b/ov_msckf/src/ros/RelativeMotionRosExport.h
+new file mode 100644
+index 0000000..e50e479
+--- /dev/null
++++ b/ov_msckf/src/ros/RelativeMotionRosExport.h
+@@ -0,0 +1,158 @@
++#pragma once
++#include "state/RelativeMotionSnapshot.h"
++#include <rclcpp/rclcpp.hpp>
++#include <std_msgs/msg/string.hpp>
++#include <std_msgs/msg/u_int64_multi_array.hpp>
++#include <chrono>
++#include <deque>
++#include <iomanip>
++#include <mutex>
++#include <sstream>
++
++namespace ov_msckf {
++// Transport callbacks only enqueue; all state access runs on camera owner thread.
++class RelativeMotionRosExport {
++public:
++  explicit RelativeMotionRosExport(std::shared_ptr<rclcpp::Node> node) {
++    epoch_ = std::chrono::system_clock::now().time_since_epoch().count();
++    publisher_ = node->create_publisher<std_msgs::msg::String>("relative_motion/snapshot", 16);
++    const bool increments = node->has_parameter("enable_relative_motion_increment_export")
++        ? node->get_parameter("enable_relative_motion_increment_export").as_bool()
++        : node->declare_parameter<bool>("enable_relative_motion_increment_export", false);
++    if (increments) increment_publisher_ = node->create_publisher<std_msgs::msg::String>("relative_motion/increment", 32);
++    subscription_ = node->create_subscription<std_msgs::msg::UInt64MultiArray>("relative_motion/request", 16,
++      [this](std_msgs::msg::UInt64MultiArray::SharedPtr msg) {
++        if (msg->data.size()!=3 || (msg->data[0]!=1 && msg->data[0]!=2)) {
++          publish_status(msg->data.size()>1 ? msg->data[1] : 0, "invalid_request"); return;
++        }
++        std::lock_guard<std::mutex> lock(mutex_);
++        if (queue_.size()>=64) { publish_status(msg->data[1], "queue_full"); return; }
++        queue_.push_back({msg->data[0],msg->data[1],msg->data[2]});
++      });
++  }
++
++  // Call before and after feed_measurement_camera on its existing owner thread.
++  void process(std::shared_ptr<State> state, bool completed) {
++    if (failed_) return;
++    if (state_ != state) {
++      if (active_) publish_status(active_id_, "estimator_reset");
++      state_ = state; store_.reset(new RelativeMotionSnapshots(state, ++epoch_, 1));
++      active_=false; revision_=0; last_time_=state->_timestamp;
++      if (increment_publisher_) adjacent_.reset(new RelativeMotionSnapshots(state, epoch_, 1));
++      edge_active_=false; last_edge_time_=-1;
++    }
++    if (state->_timestamp < last_time_) {
++      // An in-place reset requires an explicit pre-reset clear hook; never read
++      // old type IDs against a replacement covariance. Existing VioManager has
++      // no such reset API. Fail closed until node restart if one is introduced.
++      failed_=true; publish_status(active_id_, "in_place_reset_restart_required"); return;
++    }
++    last_time_=state->_timestamp;
++    if (active_ && state->_timestamp >= expiry_) {
++      store_->release(active_id_); publish_status(active_id_, "expired"); active_=false;
++    }
++    std::deque<Request> commands;
++    { std::lock_guard<std::mutex> lock(mutex_); commands.swap(queue_); }
++    for (const auto &cmd : commands) {
++      if (cmd.op==2) {
++        if (active_ && cmd.id==active_id_) {
++          store_->release(active_id_); active_=false; publish_status(cmd.id,"released");
++        } else {
++          bool cancelled=false;
++          { std::lock_guard<std::mutex> lock(mutex_);
++            for (auto it=queue_.begin();it!=queue_.end();) {
++              if (it->op==1 && it->id==cmd.id) { it=queue_.erase(it); cancelled=true; }
++              else ++it;
++            }
++          }
++          publish_status(cmd.id,cancelled ? "released" : "unknown_request");
++        }
++        continue;
++      }
++      if (active_) { publish_status(cmd.id,cmd.id==active_id_ ? "duplicate_request" : "capacity_exceeded"); continue; }
++      // Match the integer sensor timestamp uniquely. This is timestamp encoding
++      // resolution, not nearest-neighbour association or interpolation.
++      double capture=0; size_t matches=0;
++      for (const auto &clone : state->_clones_IMU) {
++        if (static_cast<uint64_t>(std::llround(clone.first*1e6))==cmd.capture_us) { capture=clone.first; ++matches; }
++      }
++      if (matches==0 && cmd.capture_us>static_cast<uint64_t>(std::llround(state->_timestamp*1e6))) {
++        if (static_cast<double>(cmd.capture_us)*1e-6 > state->_timestamp+10.) {
++          publish_status(cmd.id,"capture_too_far_future"); continue;
++        }
++        std::lock_guard<std::mutex> lock(mutex_);
++        if (queue_.size()<64) queue_.push_back(cmd); else publish_status(cmd.id,"queue_full");
++        continue;
++      }
++      if (matches!=1) { publish_status(cmd.id,matches ? "ambiguous_capture" : "capture_unavailable"); continue; }
++      expiry_=state->_timestamp+10.;
++      if (!store_->retain(cmd.id,capture,expiry_)) { publish_status(cmd.id,"retain_failed"); continue; }
++      active_=true; active_id_=cmd.id; publish_status(cmd.id,"retained");
++    }
++    if (!completed) return;
++    ++revision_;
++    if (increment_publisher_) publish_increment(state);
++    if (!active_) return;
++    RelativeMotionSnapshots::Snapshot snap;
++    if (!store_->snapshot(active_id_,epoch_,revision_,snap)) { publish_status(active_id_,"snapshot_unavailable"); return; }
++    std_msgs::msg::String message; message.data=encode(snap);
++    { std::lock_guard<std::mutex> lock(mutex_); latest_=message.data; }
++    publisher_->publish(message);
++  }
++private:
++  // Adjacent posterior pairs are a separate opt-in stream. The previous passive
++  // clone remains in the EKF joint state through this visual update, then is
++  // removed and replaced by the current pose. Missing endpoints yield no edge.
++  void publish_increment(const std::shared_ptr<State> &state) {
++    if (state->_timestamp <= last_edge_time_) return;
++    if (edge_active_) {
++      RelativeMotionSnapshots::Snapshot snap;
++      if (adjacent_->snapshot(0, epoch_, revision_, snap)) {
++        std_msgs::msg::String message; message.data=encode(snap);
++        increment_publisher_->publish(message);
++      }
++      adjacent_->release(0); edge_active_=false;
++    }
++    if (adjacent_->retain(0, state->_timestamp, state->_timestamp+10.)) {
++      edge_active_=true; last_edge_time_=state->_timestamp;
++    }
++  }
++  static std::string encode(const RelativeMotionSnapshots::Snapshot &snap) {
++    std::ostringstream out; out << std::setprecision(17);
++    out << "{\"schema_version\":1,\"status\":\"ok\",\"request_id\":" << snap.request_id
++        << ",\"epoch\":" << snap.epoch << ",\"filter_revision\":" << snap.revision
++        << ",\"capture_camera_timestamp_us\":" << std::llround(snap.capture_camera_time*1e6)
++        << ",\"state_camera_timestamp_us\":" << std::llround(snap.current_camera_time*1e6)
++        << ",\"timestamp_clock\":\"camera\",\"imu_time_relation\":\"t_imu=t_camera+dt\""
++        << ",\"current_camera_to_imu_offset_s\":" << snap.current_camera_to_imu_offset
++        << ",\"frame_id\":\"global\",\"quaternion_convention\":\"JPL_G_to_I_xyzw\""
++        << ",\"covariance_order\":\"theta_c,p_c,theta_s,p_s\",\"mean_conditioning\":\"same_filter_revision_posterior\"";
++    array(out,"position_capture",snap.capture_position); array(out,"position_current",snap.current_position);
++    array(out,"quaternion_capture",snap.capture_quaternion); array(out,"quaternion_current",snap.current_quaternion);
++    out << ",\"joint_covariance_12x12\":[";
++    for (int r=0;r<12;++r) for (int c=0;c<12;++c) out << (r||c ? "," : "") << snap.pose_joint(r,c);
++    out << "]}";
++    return out.str();
++  }
++  template<typename V> static void array(std::ostringstream &out,const char *name,const V &v) {
++    out << ",\"" << name << "\":[";
++    for(int i=0;i<v.size();++i) out << (i ? "," : "") << v(i);
++    out << "]";
++  }
++  void publish_status(uint64_t id,const char *status) {
++    std_msgs::msg::String message;
++    message.data="{\"schema_version\":1,\"request_id\":"+std::to_string(id)+",\"status\":\""+status+"\"}";
++    publisher_->publish(message);
++  }
++  struct Request { uint64_t op,id,capture_us; };
++  std::mutex mutex_; std::deque<Request> queue_; std::string latest_;
++  std::shared_ptr<State> state_; std::unique_ptr<RelativeMotionSnapshots> store_;
++  uint64_t epoch_,revision_=0,active_id_=0; double expiry_=0,last_time_=-1;
++  bool active_=false,failed_=false;
++  std::unique_ptr<RelativeMotionSnapshots> adjacent_;
++  bool edge_active_=false; double last_edge_time_=-1;
++  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr increment_publisher_;
++  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr publisher_;
++  rclcpp::Subscription<std_msgs::msg::UInt64MultiArray>::SharedPtr subscription_;
++};
++} // namespace ov_msckf
+diff --git a/ov_msckf/src/state/RelativeMotionSnapshot.h b/ov_msckf/src/state/RelativeMotionSnapshot.h
+new file mode 100644
+index 0000000..7d78934
+--- /dev/null
++++ b/ov_msckf/src/state/RelativeMotionSnapshot.h
+@@ -0,0 +1,118 @@
++#pragma once
++
++#include "State.h"
++#include "StateHelper.h"
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <stdexcept>
++
++namespace ov_msckf {
++
++// Owner-thread-only passive capture storage. Never insert these poses into
++// _clones_IMU: they are not visual observations or feature anchors. The native
++// EKF updates their means and all cross blocks through State::_variables.
++// Call clear() BEFORE an in-place estimator reset; use a new instance for a
++// replacement State. No propagation, measurement, or covariance is invented.
++class RelativeMotionSnapshots {
++public:
++  struct Snapshot {
++    uint64_t request_id, epoch, revision;
++    double capture_camera_time, current_camera_time;
++    Eigen::Vector3d capture_position, current_position;
++    Eigen::Vector4d capture_quaternion, current_quaternion;
++    double current_camera_to_imu_offset;
++    Eigen::Matrix<double, 12, 12> pose_joint;
++    // [capture xyz, current xyz], global OpenVINS frame, square metres.
++    Eigen::Matrix<double, 6, 6> position_joint;
++    Eigen::Matrix3d relative_covariance() const {
++      Eigen::Matrix<double, 3, 6> H;
++      H << -Eigen::Matrix3d::Identity(), Eigen::Matrix3d::Identity();
++      return H * position_joint * H.transpose();
++    }
++  };
++
++  explicit RelativeMotionSnapshots(std::shared_ptr<State> state, uint64_t epoch, size_t capacity = 8)
++      : state_(std::move(state)), epoch_(epoch), capacity_(capacity) {
++    if (!state_ || capacity_ == 0) throw std::invalid_argument("state and nonzero capacity required");
++  }
++
++  // Exact camera-clock timestamp only. An unavailable capture must be rejected,
++  // never replaced with a nearest clone. Repeated identical requests are idempotent.
++  bool retain(uint64_t request_id, double capture_camera_time, double expiry_camera_time) {
++    if (!std::isfinite(capture_camera_time) || !std::isfinite(expiry_camera_time) ||
++        expiry_camera_time <= state_->_timestamp || expiry_camera_time < capture_camera_time) return false;
++    auto prior = entries_.find(request_id);
++    if (prior != entries_.end())
++      return prior->second.capture == capture_camera_time && prior->second.expiry == expiry_camera_time;
++    if (entries_.size() >= capacity_) return false;
++    // ZUPT completes a camera-time posterior without adding a visual clone.
++    // For the exact current endpoint retain the real IMU pose and native cross
++    // covariance. Historical endpoints still require their exact visual clone.
++    std::shared_ptr<ov_type::PoseJPL> source;
++    if (capture_camera_time == state_->_timestamp) {
++      source = state_->_imu->pose();
++    } else {
++      auto clone = state_->_clones_IMU.find(capture_camera_time);
++      if (clone == state_->_clones_IMU.end()) return false;
++      source = clone->second;
++    }
++    auto pose = std::dynamic_pointer_cast<ov_type::PoseJPL>(StateHelper::clone(state_, source));
++    entries_.emplace(request_id, Entry{capture_camera_time, expiry_camera_time, pose});
++    return true;
++  }
++
++  bool release(uint64_t request_id) {
++    auto it = entries_.find(request_id);
++    if (it == entries_.end()) return false;
++    StateHelper::marginalize(state_, it->second.pose);
++    entries_.erase(it);
++    return true;
++  }
++
++  void expire(double camera_time) {
++    for (auto it = entries_.begin(); it != entries_.end();) {
++      if (camera_time >= it->second.expiry) {
++        StateHelper::marginalize(state_, it->second.pose);
++        it = entries_.erase(it);
++      } else ++it;
++    }
++  }
++
++  void clear() { while (!entries_.empty()) release(entries_.begin()->first); }
++  size_t size() const { return entries_.size(); }
++
++  // Read only on the same owner thread after a completed filter update. Copy
++  // the returned value into a mutex-protected transport cache if needed.
++  // Both means are posterior means from this revision, not historical odometry.
++  bool snapshot(uint64_t request_id, uint64_t epoch, uint64_t revision, Snapshot &out) const {
++    auto it = entries_.find(request_id);
++    if (epoch != epoch_ || it == entries_.end() || state_->_timestamp < it->second.capture ||
++        state_->_timestamp >= it->second.expiry) return false;
++    const auto joint = StateHelper::get_marginal_covariance(state_, {it->second.pose, state_->_imu->pose()});
++    Snapshot result;
++    result.request_id = request_id; result.epoch = epoch_; result.revision = revision;
++    result.capture_camera_time = it->second.capture; result.current_camera_time = state_->_timestamp;
++    result.capture_position = it->second.pose->pos(); result.current_position = state_->_imu->pos();
++    result.capture_quaternion = it->second.pose->quat(); result.current_quaternion = state_->_imu->quat();
++    result.current_camera_to_imu_offset = state_->_calib_dt_CAMtoIMU->value()(0);
++    result.pose_joint = joint;
++    result.position_joint.block<3,3>(0,0) = joint.block<3,3>(3,3);
++    result.position_joint.block<3,3>(0,3) = joint.block<3,3>(3,9);
++    result.position_joint.block<3,3>(3,0) = joint.block<3,3>(9,3);
++    result.position_joint.block<3,3>(3,3) = joint.block<3,3>(9,9);
++    if (!result.pose_joint.allFinite() || !result.capture_position.allFinite() || !result.current_position.allFinite() ||
++        !result.capture_quaternion.allFinite() || !result.current_quaternion.allFinite() ||
++        !std::isfinite(result.current_camera_to_imu_offset)) return false;
++    out = result;
++    return true;
++  }
++
++private:
++  struct Entry { double capture, expiry; std::shared_ptr<ov_type::PoseJPL> pose; };
++  std::shared_ptr<State> state_;
++  uint64_t epoch_;
++  size_t capacity_;
++  std::map<uint64_t, Entry> entries_;
++};
++} // namespace ov_msckf
+diff --git a/ov_msckf/tests/test_relative_motion_snapshot.cpp b/ov_msckf/tests/test_relative_motion_snapshot.cpp
+new file mode 100644
+index 0000000..ba88b2e
+--- /dev/null
++++ b/ov_msckf/tests/test_relative_motion_snapshot.cpp
+@@ -0,0 +1,59 @@
++#include "RelativeMotionSnapshot.h"
++#include <iostream>
++#include <stdexcept>
++using namespace ov_msckf;
++void require(bool ok, const char *message) { if (!ok) throw std::runtime_error(message); }
++int main() {
++  StateOptions options;
++  auto a = std::make_shared<State>(options), b = std::make_shared<State>(options);
++  for (const auto &s : {a,b}) {
++    s->_timestamp = 1.;
++    StateHelper::set_initial_covariance(s, Eigen::Matrix<double,15,15>::Identity(), {s->_imu});
++    StateHelper::augment_clone(s, Eigen::Vector3d::Zero());
++  }
++  RelativeMotionSnapshots store(a, 42, 1);
++  require(!store.retain(1, .999, 11.), "must reject nearest timestamp");
++  require(store.retain(1, 1., 11.), "retain");
++  require(!store.retain(2, 1., 11.), "capacity");
++  RelativeMotionSnapshots::Snapshot snapshot;
++  require(store.snapshot(1,42,1,snapshot), "snapshot");
++  require(snapshot.relative_covariance().norm() < 1e-12, "shared origin must cancel");
++  require(!store.snapshot(1,43,1,snapshot), "epoch mismatch");
++  // Remove the real visual clone. Passive clone must remain independently valid.
++  for (const auto &s : {a,b}) {
++    StateHelper::marginalize(s,s->_clones_IMU.at(1.)); s->_clones_IMU.clear();
++    Eigen::Matrix<double,15,15> F = Eigen::Matrix<double,15,15>::Identity();
++    F.block<3,3>(3,6) = .2 * Eigen::Matrix3d::Identity();
++    Eigen::Matrix<double,15,15> Q = .01 * Eigen::Matrix<double,15,15>::Identity();
++    StateHelper::EKFPropagation(s,{s->_imu},{s->_imu},F,Q);
++    s->_timestamp = 1.2;
++    Eigen::Matrix<double,3,15> H = Eigen::Matrix<double,3,15>::Zero();
++    H.block<3,3>(0,3).setIdentity();
++    StateHelper::EKFUpdate(s,{s->_imu},H,Eigen::Vector3d::Ones(),.1*Eigen::Matrix3d::Identity());
++  }
++  require(store.snapshot(1,42,2,snapshot), "survives visual marginalization");
++  require(snapshot.capture_position.norm() > .1, "capture mean must receive visual correction");
++  require((a->_imu->value()-b->_imu->value()).norm()<1e-12, "passive clone changes active mean");
++  require((StateHelper::get_marginal_covariance(a,{a->_imu})-StateHelper::get_full_covariance(b)).norm()<1e-12,
++          "passive clone changes active covariance");
++  // Analytic 1D result: c variance1; current1.05; cross1; measurement R=.1.
++  const double expected = .05 - .05*.05/1.15;
++  require((snapshot.relative_covariance()-expected*Eigen::Matrix3d::Identity()).norm()<1e-12,
++          "propagation/update cross covariance incorrect");
++  require(store.snapshot(1,42,3,snapshot), "valid before expiry");
++  store.expire(11.);
++  require(store.size()==0 && !store.snapshot(1,42,4,snapshot), "expiry");
++  require((StateHelper::get_full_covariance(a)-StateHelper::get_full_covariance(b)).norm()<1e-12,
++          "release changes active covariance");
++  auto stationary = std::make_shared<State>(options);
++  stationary->_timestamp = 2.;
++  StateHelper::set_initial_covariance(stationary, Eigen::Matrix<double,15,15>::Identity(), {stationary->_imu});
++  RelativeMotionSnapshots stationary_store(stationary, 50, 1);
++  require(stationary->_clones_IMU.empty(), "stationary update has no visual clone");
++  require(stationary_store.retain(0, 2., 12.), "current posterior capture must work after ZUPT without a visual clone");
++  require(stationary_store.snapshot(0,50,1,snapshot), "stationary posterior snapshot");
++  require(snapshot.relative_covariance().norm()<1e-12, "stationary shared covariance");
++  stationary_store.release(0);
++  require(!stationary_store.retain(0,1.9,12.), "missing historical capture still rejected");
++  std::cout << "PASS: exact clone capture, shared-origin cancellation, native propagation/update, posterior capture mean, visual marginalization, active-state equivalence, epoch rejection, capacity and expiry\n";
++}

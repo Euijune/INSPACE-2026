@@ -1,0 +1,16 @@
+{
+  "max_track": 30,
+  "landmark_cap": 50,
+  "min_observations": 3,
+  "slam_cap": 25,
+  "slam_delay_s": 2.0,
+  "slam_in_update": 25,
+  "msckf_min_obs": 2,
+  "msckf_cap": 100,
+  "map_prior_sigma_m": [
+    1.0,
+    1.0,
+    2.0
+  ],
+  "pixel_sigma_per_1024_px": 1.5
+}

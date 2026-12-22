@@ -1,0 +1,11 @@
+{
+  "dop_path": "maps/jeju/dop.tif",
+  "dsm_path": "maps/jeju/dsm.tif",
+  "offset": [
+    500000.0,
+    1000000.0,
+    1000.0
+  ],
+  "invalid_zero": false,
+  "height_sample_offset_pixels": 0.0
+}

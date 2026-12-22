@@ -1,0 +1,8 @@
+{
+  "description": "The three GeoVINS† configurations of the thesis. 'reprojection': tracking requests match a reprojection of the camera image on a 0.5 m ground grid (VIO pose and DSM) against the map window of the same grid, with PnP thresholds in ground distance; otherwise the nearest map tile rotated to the estimated heading (GeoVINS V3). 'inflation': the native filter applies the REGAIN map-packet inflation (GEOVINS_REGAIN_INFLATION). Joint initialization is the same in all three.",
+  "configurations": {
+    "geovins": {"thesis_name": "GeoVINS†", "reprojection": false, "inflation": false},
+    "reprojection": {"thesis_name": "GeoVINS† + reprojection", "reprojection": true, "inflation": false},
+    "reprojection_regain": {"thesis_name": "GeoVINS† + reprojection + REGAIN", "reprojection": true, "inflation": true}
+  }
+}

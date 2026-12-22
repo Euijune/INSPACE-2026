@@ -1,0 +1,81 @@
+{
+  "map_version": "v3",
+  "defaults": {
+    "feature_depth_m": 120.0,
+    "flight_height_m": 100.0,
+    "camera": "c270"
+  },
+  "routes": {
+    "KHU_R1": {
+      "role": "development",
+      "region": "khu",
+      "route_id": "campus_gis_8192_scurve_r1",
+      "surface": "regain/surfaces/khu.json",
+      "recording": "recordings/KHU_R1"
+    },
+    "KHU_R5": {
+      "role": "development",
+      "region": "khu",
+      "route_id": "campus_gis_8192_khuisa_r5",
+      "surface": "regain/surfaces/khu.json",
+      "recording": "recordings/KHU_R5"
+    },
+    "KHU_R6": {
+      "role": "development",
+      "region": "khu",
+      "route_id": "campus_gis_8192_khuisa_r6",
+      "surface": "regain/surfaces/khu.json",
+      "recording": "recordings/KHU_R6"
+    },
+    "AMvalley_R1": {
+      "role": "development",
+      "region": "amvalley",
+      "route_id": "uavscenes_amvalley_r1",
+      "surface": "regain/surfaces/amvalley.json",
+      "recording": "recordings/AMvalley_R1",
+      "feature_depth_m": 150.0
+    },
+    "HKairport_R1": {
+      "role": "development",
+      "region": "hkairport",
+      "route_id": "uavscenes_hkairport_r1",
+      "surface": "regain/surfaces/hkairport.json",
+      "recording": "recordings/HKairport_R1"
+    },
+    "HKisland_R1": {
+      "role": "development",
+      "region": "hkisland",
+      "route_id": "uavscenes_hkisland_r1",
+      "surface": "regain/surfaces/hkisland.json",
+      "recording": "recordings/HKisland_R1"
+    },
+    "KHU_R4": {
+      "role": "confirmation",
+      "region": "khu",
+      "route_id": "campus_gis_8192_open_arc_r4",
+      "surface": "regain/surfaces/khu.json",
+      "recording": "recordings/KHU_R4"
+    },
+    "AMtown": {
+      "role": "confirmation",
+      "region": "amtown",
+      "route_id": "uavscenes_amtown_r1",
+      "surface": "regain/surfaces/amtown.json",
+      "recording": "recordings/AMtown"
+    },
+    "Jeju": {
+      "role": "confirmation",
+      "region": "jeju",
+      "route_id": "jeju_gis_8192_h74_confirm_triangle",
+      "surface": "regain/surfaces/jeju.json",
+      "recording": "recordings/Jeju"
+    },
+    "Yeongdeungpo": {
+      "role": "confirmation",
+      "region": "yeongdeungpo",
+      "route_id": "yeongdeungpo_gis_8192_h74_confirm_quadrilateral",
+      "surface": "regain/surfaces/yeongdeungpo.json",
+      "recording": "recordings/Yeongdeungpo"
+    }
+  }
+}

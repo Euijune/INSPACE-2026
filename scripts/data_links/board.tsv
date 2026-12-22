@@ -1,0 +1,51 @@
+# Board data links: <path under REGAIN_DATA on the board><TAB><existing source on the board>.
+# Sources starting with ~/ are relative to the board home. Read by scripts/board/link_data.sh on the board,
+# never by scripts/link_local_data.sh on the desktop. Map rasters are the array-backed copies of the map v3
+# GeoTIFFs listed in core.tsv (regain/rasters.py: <path>.data.npy, .mask.npy, .meta.json).
+maps/khu/dop.tif.data.npy	~/h74/H74-4/maps/khu/dop_025m_v3.tif.data.npy
+maps/khu/dop.tif.mask.npy	~/h74/H74-4/maps/khu/dop_025m_v3.tif.mask.npy
+maps/khu/dop.tif.meta.json	~/h74/H74-4/maps/khu/dop_025m_v3.tif.meta.json
+maps/khu/dsm.tif.data.npy	~/h74/H74-4/maps/khu/dsm_lod1_050m.tif.data.npy
+maps/khu/dsm.tif.mask.npy	~/h74/H74-4/maps/khu/dsm_lod1_050m.tif.mask.npy
+maps/khu/dsm.tif.meta.json	~/h74/H74-4/maps/khu/dsm_lod1_050m.tif.meta.json
+maps/amvalley/dop.tif.data.npy	~/h74/H74-4/maps/amvalley/dop_025m_orthorectified.tif.data.npy
+maps/amvalley/dop.tif.mask.npy	~/h74/H74-4/maps/amvalley/dop_025m_orthorectified.tif.mask.npy
+maps/amvalley/dop.tif.meta.json	~/h74/H74-4/maps/amvalley/dop_025m_orthorectified.tif.meta.json
+maps/amvalley/dsm.tif.data.npy	~/h74/H74-4/maps/amvalley/dsm_010m.tif.data.npy
+maps/amvalley/dsm.tif.mask.npy	~/h74/H74-4/maps/amvalley/dsm_010m.tif.mask.npy
+maps/amvalley/dsm.tif.meta.json	~/h74/H74-4/maps/amvalley/dsm_010m.tif.meta.json
+maps/hkairport/dop.tif.data.npy	~/h74/H74-4/maps/hkairport/dop_025m_orthorectified.tif.data.npy
+maps/hkairport/dop.tif.mask.npy	~/h74/H74-4/maps/hkairport/dop_025m_orthorectified.tif.mask.npy
+maps/hkairport/dop.tif.meta.json	~/h74/H74-4/maps/hkairport/dop_025m_orthorectified.tif.meta.json
+maps/hkairport/dsm.tif.data.npy	~/h74/H74-4/maps/hkairport/dsm_010m.tif.data.npy
+maps/hkairport/dsm.tif.mask.npy	~/h74/H74-4/maps/hkairport/dsm_010m.tif.mask.npy
+maps/hkairport/dsm.tif.meta.json	~/h74/H74-4/maps/hkairport/dsm_010m.tif.meta.json
+maps/hkisland/dop.tif.data.npy	~/h74/H74-4/maps/hkisland/dop_025m_orthorectified.tif.data.npy
+maps/hkisland/dop.tif.mask.npy	~/h74/H74-4/maps/hkisland/dop_025m_orthorectified.tif.mask.npy
+maps/hkisland/dop.tif.meta.json	~/h74/H74-4/maps/hkisland/dop_025m_orthorectified.tif.meta.json
+maps/hkisland/dsm.tif.data.npy	~/h74/H74-4/maps/hkisland/dsm_010m.tif.data.npy
+maps/hkisland/dsm.tif.mask.npy	~/h74/H74-4/maps/hkisland/dsm_010m.tif.mask.npy
+maps/hkisland/dsm.tif.meta.json	~/h74/H74-4/maps/hkisland/dsm_010m.tif.meta.json
+maps/amtown/dop.tif.data.npy	~/h74/H74-7.AEJo8Q/maps/amtown/dop_025m_v3.tif.data.npy
+maps/amtown/dop.tif.mask.npy	~/h74/H74-7.AEJo8Q/maps/amtown/dop_025m_v3.tif.mask.npy
+maps/amtown/dop.tif.meta.json	~/h74/H74-7.AEJo8Q/maps/amtown/dop_025m_v3.tif.meta.json
+maps/amtown/dsm.tif.data.npy	~/h74/H74-7.AEJo8Q/maps/amtown/dsm_050m.tif.data.npy
+maps/amtown/dsm.tif.mask.npy	~/h74/H74-7.AEJo8Q/maps/amtown/dsm_050m.tif.mask.npy
+maps/amtown/dsm.tif.meta.json	~/h74/H74-7.AEJo8Q/maps/amtown/dsm_050m.tif.meta.json
+maps/jeju/dop.tif.data.npy	~/h74/H74-7.AEJo8Q/maps/jeju/dop_025m_v3.tif.data.npy
+maps/jeju/dop.tif.mask.npy	~/h74/H74-7.AEJo8Q/maps/jeju/dop_025m_v3.tif.mask.npy
+maps/jeju/dop.tif.meta.json	~/h74/H74-7.AEJo8Q/maps/jeju/dop_025m_v3.tif.meta.json
+maps/jeju/dsm.tif.data.npy	~/h74/H74-7.AEJo8Q/maps/jeju/dsm_lod1_050m.tif.data.npy
+maps/jeju/dsm.tif.mask.npy	~/h74/H74-7.AEJo8Q/maps/jeju/dsm_lod1_050m.tif.mask.npy
+maps/jeju/dsm.tif.meta.json	~/h74/H74-7.AEJo8Q/maps/jeju/dsm_lod1_050m.tif.meta.json
+maps/yeongdeungpo/dop.tif.data.npy	~/h74/H74-7.AEJo8Q/maps/yeongdeungpo/dop_025m_v3.tif.data.npy
+maps/yeongdeungpo/dop.tif.mask.npy	~/h74/H74-7.AEJo8Q/maps/yeongdeungpo/dop_025m_v3.tif.mask.npy
+maps/yeongdeungpo/dop.tif.meta.json	~/h74/H74-7.AEJo8Q/maps/yeongdeungpo/dop_025m_v3.tif.meta.json
+maps/yeongdeungpo/dsm.tif.data.npy	~/h74/H74-7.AEJo8Q/maps/yeongdeungpo/dsm_lod1_050m.tif.data.npy
+maps/yeongdeungpo/dsm.tif.mask.npy	~/h74/H74-7.AEJo8Q/maps/yeongdeungpo/dsm_lod1_050m.tif.mask.npy
+maps/yeongdeungpo/dsm.tif.meta.json	~/h74/H74-7.AEJo8Q/maps/yeongdeungpo/dsm_lod1_050m.tif.meta.json
+weights/lightglue_source	~/h56_geovins_msckf/code/third_party/h17_runtime/lightglue_source
+weights/torch/hub/checkpoints/aliked-n16.pth	~/h74/aliked/weights/hub/checkpoints/aliked-n16.pth
+weights/torch/hub/checkpoints/aliked_lightglue_v0-1_arxiv.pth	~/h74/aliked/weights/hub/checkpoints/aliked_lightglue_v0-1_arxiv.pth
+weights/torch/hub/checkpoints/superpoint_v1.pth	~/h56_geovins_msckf/code/third_party/h17_runtime/torch_cache/hub/checkpoints/superpoint_v1.pth
+weights/torch/hub/checkpoints/superpoint_lightglue_v0-1_arxiv.pth	~/h56_geovins_msckf/code/third_party/h17_runtime/torch_cache/hub/checkpoints/superpoint_lightglue_v0-1_arxiv.pth

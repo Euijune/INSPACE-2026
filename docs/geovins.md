@@ -1,0 +1,108 @@
+# GeoVINS† comparison system
+
+GeoVINS† is our implementation of GeoVINS V3: an MSCKF visual-inertial filter (OpenVINS) whose map observations are 3D map points. Every tracking keyframe is matched to the reference orthophoto with SuperPoint + LightGlue, the matches are lifted with the DSM, and an EPnP RANSAC accepts the pose. The accepted map inliers become map-point observations of the filter: a map point that is already a landmark gets a bearing and an absolute-position measurement (σ = 1, 1, 2 m), a new one is registered by delayed initialization from at least three keyframe observations. Both tests are χ² 95 % gates. The camera is the C270 model (1280 × 720) and the joint initialization during the GNSS hold follows the REGAIN thesis setting (patch registration, SuperPoint + LightGlue fallback, 3 to 5 keyframes solved with the IMU).
+
+The thesis reports three configurations (`configs/geovins/configurations.json`):
+
+| Configuration | Thesis name | Tracking map input | PnP thresholds | Filter |
+|---|---|---|---|---|
+| `geovins` | GeoVINS† | nearest map tile, rotated to the estimated heading | 3 px RANSAC, 2 px median (per 1024 px of width) | GeoVINS V3 |
+| `reprojection` | GeoVINS† + reprojection | camera image reprojected on a 0.5 m ground grid with the VIO pose and the DSM, next to the map window of the same grid (+15 m on every side) | 1.0 m RANSAC, 2/3 m median ground distance, converted with the height above ground, never below the pixel thresholds | GeoVINS V3 |
+| `reprojection_regain` | GeoVINS† + reprojection + REGAIN | as above | as above | GeoVINS V3 with the REGAIN map-packet inflation |
+
+**REGAIN on map points.** One map packet is the map-point observation set of one tracking response (plus the delayed registrations that its keyframe links finished). When a packet had at least one registration or absolute-position test and every test was rejected, the filter adds q B Bᵀ to the covariance, where B moves the east/north position of the IMU, every clone and every global landmark together (the shared horizontal translation). q follows the REGAIN scale rule with the 5 m horizontal cap: b = max(1, min(2, 25 m² / λmax(P_EN))), q = (b − 1) tr(P_EN) / 2. Relative positions keep their covariance. The native filter applies it when `GEOVINS_REGAIN_INFLATION=1`; without the variable it is off.
+
+## Components
+
+| Path | Role |
+|---|---|
+| `native/geovins_filter/` | GeoVINS† native filter with the REGAIN map-packet hook (`build.sh` → `build/<arch>/bin/native_geovins`) |
+| `geovins/matcher.py` | Matcher process: tracking (nearest tile or reprojection) and seed (patch, then SuperPoint + LightGlue crop) |
+| `geovins/estimator.py` | Filter host (`regain.filter.estimator`) with the GeoVINS request policy: seed requests at the known start and turned to its EKF2 heading, no map retrieval |
+| `geovins/host.py` | Camera/IMU events, one map request at a time, external-vision output |
+| `geovins/board_flight.py`, `geovins/board/run_flight.sh` | Board side of a closed-loop flight |
+| `geovins/relay.py` | Desktop route estimator (simulator hook, `docs/simulation.md`): board start, link, PX4 external vision and health |
+| `geovins/fly.py` | One closed-loop flight and its score |
+| `geovins/replay.py` | Filter replay of a recorded flight with identical inputs, inflation off and/or on |
+| `geovins/score.py` | Flight and replay scoring (evaluation only) |
+| `geovins/deploy.sh`, `geovins/board/setup.sh`, `geovins/board/data_links.tsv` | Board copy, data links and native build |
+| `configs/geovins/` | Configurations, filter/matcher settings, link settings |
+
+The wire format between desktop and board is `drivers/closedloop/link.py` (shared with the REGAIN closed loop). The surfaces of the maps (map v3) and the routes are those of REGAIN (`configs/regain/`).
+
+## Setup
+
+Desktop:
+
+```bash
+native/geovins_filter/build.sh ~/workspace/open_vins     # build/x86_64/bin/native_geovins
+native/joint_init/build.sh CERES_PREFIX                   # build/x86_64/bin/joint_init (if not built yet)
+scripts/link_local_data.sh                                # $REGAIN_DATA, including scripts/data_links/geovins.tsv
+```
+
+`scripts/data_links/geovins.tsv` adds the tile geometry of every route (`geovins/tiles/<route_id>`: `manifest.json` and `db.npz` of the map v3 C270 tile database; used by the `geovins` configuration) and the recorded closed-loop flights of the three configurations (`geovins/flights/<configuration>/…`, inputs of the filter replay).
+
+Board (Jetson Xavier NX, JetPack 4.6), from the desktop:
+
+```bash
+REGAIN_BOARD=<ssh target> geovins/deploy.sh
+```
+
+It copies `regain/`, `geovins/`, `native/`, `configs/` and `drivers/closedloop/link.py` to `$REGAIN_BOARD_ROOT` (default `~/REGAIN`), copies the tile geometries to `build/data/geovins/tiles` there, links the board's map v3 arrays and SuperPoint/LightGlue weights into `~/regain_data` (`geovins/board/data_links.tsv`) and builds `native_geovins` under `~/REGAIN/.board.lock` with the runtime prefix (Boost 1.65): `REGAIN_EXTRA_CXXFLAGS=-I<prefix>/include REGAIN_EXTRA_LDLIBS="-L<prefix>/lib/aarch64-linux-gnu -l:libboost_system.so.1.65.1"`. `joint_init` must be built on the board as well (`native/joint_init/build.sh` with the runtime Ceres). The board Python is `env36` of `~/h56_geovins_msckf/runtime` (`REGAIN_BOARD_PYTHON`; PyTorch 1.10 with CUDA).
+
+## Closed-loop flight
+
+```bash
+source sim/launch/env.sh
+export PX4_ROOT=... PX4_BUILD=... XRCE_AGENT=... REGAIN_BOARD=<ssh target>
+python3 geovins/fly.py --route KHU_R1 --configuration reprojection_regain --out $REGAIN_RUNS/geovins/KHU_R1_reprojection_regain
+```
+
+The flight follows the simulator procedure (GNSS takeoff and hold, handover to external vision, ROUTE without GNSS, GNSS landing). The relay starts the board host, which loads the matchers (about 15 s) and waits for the desktop. During the hold the seed requests are matched at the known start (EKF2 position and heading at the hold start); five seconds after the first accepted seed, 3 to 5 keyframes are solved jointly and the initialized filter replaces the bootstrap filter. From then on every new filter state is sent to PX4 when it is at most 250 ms old (`output_max_age_ms`); ROUTE starts once a fresh output (at most 150 ms old at the desktop) reports the initialized filter. From the landing handover on, the estimator stops.
+
+| Option | Meaning |
+|---|---|
+| `--route` | route key of `configs/sim/routes.json` |
+| `--configuration` | `geovins`, `reprojection`, `reprojection_regain` |
+| `--board`, `--board-root` | ssh target and repository copy on the board (default `$REGAIN_BOARD`, `$REGAIN_BOARD_ROOT`) |
+| `--route-cutoff-s` | end ROUTE after this many simulation seconds and land (tests) |
+| `--score-only` | score an existing flight folder again |
+
+Outputs: `runtime/` (simulator run folder with `geovins/` from the relay: `flight.json`, `ev.csv` of every published output, `link.json`; and `board/` from the Xavier: `platform.txt`, `flight.log`, `run/` with `requests.csv`, `results.csv`, `estimates.csv`, `events.csv`, `images.csv`, `seed_matches.jsonl`, `reprojection.jsonl`, `filter/` with every filter session and joint-initialization attempt, `summary.json`), `scoring/` (simulator truth) and `score.json`:
+
+| `score.json` | Meaning |
+|---|---|
+| `passed`, `final_state`, `failure`, `waypoints` | mission outcome |
+| `initialization_time_s` | hold start to the geographic initialization (simulation s) |
+| `hold_to_route_s`, `route_duration_s` | hold start to ROUTE, ROUTE length; external vision is EKF2's only horizontal source during ROUTE |
+| `route_tracking` | ROUTE tracking requests and their PnP acceptance |
+| `route_map_packets` | map-point packets of ROUTE: registration and absolute-position tests accepted/rejected, packets with all tests rejected, inflations, the longest run of all-rejected packets |
+| `route_position` | 2D/3D RMSE of the sent estimates against the simulator truth over ROUTE |
+| `processes` | launcher process exits, board exit and board processes left after the flight |
+
+The board writes the map-packet trace (`regain_map_packets.csv`) in every configuration; only `reprojection_regain` inflates.
+
+## Filter replay with identical inputs
+
+Every filter session of a flight logs its input (`native_input.log`, `native_argv.json`). `geovins/replay.py` feeds the input of the geographically initialized session of a recorded flight to `native_geovins` again, with the inflation off and on. The map packets are those the flight produced, so the comparison isolates the inflation (open loop).
+
+```bash
+python3 geovins/replay.py RUN/runtime/board/run OUT --inflation both \
+    --truth RUN/scoring/ground_truth.csv --window-s ROUTE_START_S ROUTE_END_S
+```
+
+`OUT/off` and `OUT/on` hold the filter states, replies, map-packet trace and `summary.json` (registrations and absolute positions accepted/rejected, all-rejected packets, inflations, longest all-rejected run, 2D/3D RMSE); `OUT/comparison.json` holds both. Recorded flights are linked under `$REGAIN_DATA/geovins/flights/`.
+
+## Smoke test
+
+```bash
+scripts/smoke/geovins.sh            # native build check, inflation off/on replay of a recorded flight
+scripts/smoke/geovins.sh --flight   # additionally a KHU R1 closed-loop flight cut after 120 s of ROUTE (needs the simulator and the board)
+```
+
+## Notes
+
+- The thesis flights ran with the board's desktop GUI off (`systemctl isolate multi-user.target`, which needs sudo on the board). `run_flight.sh` records the GUI state in `platform.txt`; it does not change it.
+- The board needs `~/regain_data` links to the map v3 arrays; `geovins/board/data_links.tsv` lists the board folders they come from.
+- `REGAIN_BOARD` may be an ssh host alias; the relay resolves the board's address for the TCP link with `ssh -G`.
+- Board outputs stay under `<board root>/runs/geovins/<flight>`; the relay copies them to `runtime/board/` after every flight.

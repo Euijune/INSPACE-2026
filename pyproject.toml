@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=40.8"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "regain"
+version = "1.0.0"
+description = "REGAIN estimator host, matchers, filter interface, replays and scoring"
+requires-python = ">=3.6"
+dependencies = ["numpy", "opencv-python"]
+
+[project.optional-dependencies]
+# Desktop/server replays and scoring; the board uses its own torch environment.
+desktop = ["torch", "torchvision", "kornia", "scipy", "rasterio"]
+
+[tool.setuptools]
+packages = ["regain", "regain.filter", "regain.matching"]

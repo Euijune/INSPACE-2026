@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "note": "PX4 SITL boot settings. 'boot_params' are passed as PX4_PARAM_<name> and override the airframe defaults (sim/px4/airframes/4110_gz_s500_nav_aligned): PX4 boots on GNSS (HIL_GPS, GNSS height) with external vision off. The mission supervisor switches EKF2 to external vision at the ROUTE handover and back to GNSS for landing (sim/mission/supervisor.py).",
+  "autostart": 4110,
+  "sim_model": "gz_s500_nav_aligned",
+  "vehicle_model": "s500_nav_aligned",
+  "boot_params": {
+    "MAV_USEHILGPS": 1,
+    "SIM_GZ_EN_GPS": 0,
+    "EKF2_GPS_CTRL": 3,
+    "EKF2_EV_CTRL": 0,
+    "EKF2_AGP_CTRL": 0,
+    "EKF2_HGT_REF": 1,
+    "EKF2_GPS_CHECK": 0,
+    "EKF2_GPS_DELAY": 0
+  },
+  "ekf2_profiles": {
+    "gnss": {"EKF2_GPS_CTRL": 3, "EKF2_EV_CTRL": 0, "EKF2_HGT_REF": 1},
+    "route_external_vision": {"EKF2_GPS_CTRL": 0, "EKF2_EV_CTRL": 15, "EKF2_HGT_REF": 3},
+    "landing_overlap": {"EKF2_GPS_CTRL": 3, "EKF2_EV_CTRL": 14},
+    "landing_gnss": {"EKF2_EV_CTRL": 0, "EKF2_HGT_REF": 1}
+  },
+  "mavlink_mission_port": 18570,
+  "xrce_agent_port": 8888
+}

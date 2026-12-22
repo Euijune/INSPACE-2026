@@ -1,0 +1,498 @@
+diff --git a/.gitmodules b/.gitmodules
+index 4061b65c11..6501ee09e2 100644
+--- a/.gitmodules
++++ b/.gitmodules
+@@ -72,6 +72,10 @@
+ 	path = src/lib/heatshrink/heatshrink
+ 	url = https://github.com/PX4/heatshrink.git
+ 	branch = px4
++[submodule "src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client-v3"]
++	path = src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client-v3
++	url = https://github.com/PX4/Micro-XRCE-DDS-Client.git
++	branch = px4-release/3
+ [submodule "Tools/simulation/gz"]
+ 	path = Tools/simulation/gz
+ 	url = https://github.com/PX4/PX4-gazebo-models.git
+diff --git a/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt b/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
+index 4cf43413f6..c61b8cc172 100644
+--- a/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
++++ b/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
+@@ -88,6 +88,8 @@ px4_add_romfs_files(
+ 	4019_gz_x500_gimbal
+ 	4020_gz_tiltrotor
+ 	4021_gz_x500_flow
++	4100_gz_s500_nav
++	4110_gz_s500_nav_aligned
+ 
+ 	6011_gazebo-classic_typhoon_h480
+ 	6011_gazebo-classic_typhoon_h480.post
+diff --git a/ROMFS/px4fmu_common/init.d-posix/px4-rc.gzsim b/ROMFS/px4fmu_common/init.d-posix/px4-rc.gzsim
+index ee24d195a7..085dcfd6a5 100644
+--- a/ROMFS/px4fmu_common/init.d-posix/px4-rc.gzsim
++++ b/ROMFS/px4fmu_common/init.d-posix/px4-rc.gzsim
+@@ -47,6 +47,11 @@ if [ -z "${PX4_GZ_STANDALONE}" ]; then
+ 
+ 		echo "INFO  [init] Starting gazebo with world: ${PX4_GZ_WORLDS}/${PX4_GZ_WORLD}.sdf"
+ 
++        # EGL sensor rendering: no display connection or GUI window in headless runs.
++        if [ -n "${HEADLESS}" ]; then
++            gz_sub_command="${gz_sub_command} --headless-rendering"
++        fi
++
+ 		${gz_command} ${gz_sub_command} --verbose=${GZ_VERBOSE:=1} -r -s "${PX4_GZ_WORLDS}/${PX4_GZ_WORLD}.sdf" &
+ 
+ 		if [ -z "${HEADLESS}" ]; then
+diff --git a/boards/px4/sitl/default.px4board b/boards/px4/sitl/default.px4board
+index ebe4f4ca5b..46ded5d265 100644
+--- a/boards/px4/sitl/default.px4board
++++ b/boards/px4/sitl/default.px4board
+@@ -60,6 +60,7 @@ CONFIG_MODULES_TEMPERATURE_COMPENSATION=y
+ CONFIG_MODULES_UUV_ATT_CONTROL=y
+ CONFIG_MODULES_UUV_POS_CONTROL=y
+ CONFIG_MODULES_UXRCE_DDS_CLIENT=y
++CONFIG_UXRCE_DDS_CLIENT_USE_DDS_V3=y
+ CONFIG_MODULES_VTOL_ATT_CONTROL=y
+ CONFIG_SYSTEMCMDS_ACTUATOR_TEST=y
+ CONFIG_SYSTEMCMDS_BSONDUMP=y
+diff --git a/src/modules/ekf2/EKF/aid_sources/external_vision/ev_height_control.cpp b/src/modules/ekf2/EKF/aid_sources/external_vision/ev_height_control.cpp
+index 5e26b059c8..4f53f117b8 100644
+--- a/src/modules/ekf2/EKF/aid_sources/external_vision/ev_height_control.cpp
++++ b/src/modules/ekf2/EKF/aid_sources/external_vision/ev_height_control.cpp
+@@ -37,6 +37,7 @@
+  */
+ 
+ #include "ekf.h"
++#include "ev_local_height_contract.h"
+ 
+ void Ekf::controlEvHeightFusion(const imuSample &imu_sample, const extVisionSample &ev_sample,
+ 				const bool common_starting_conditions_passing, const bool ev_reset, const bool quality_sufficient,
+@@ -74,7 +75,7 @@ void Ekf::controlEvHeightFusion(const imuSample &imu_sample, const extVisionSamp
+ 		}
+ 	}
+ 
+-	const float measurement = pos(2) - pos_offset_earth(2);
++	const float measurement = ev_local_down_to_absolute_down(pos(2) - pos_offset_earth(2), getEkfGlobalOriginAltitude());
+ 	float measurement_var = math::max(pos_cov(2, 2), sq(_params.ekf2_evp_noise), sq(0.01f));
+ 
+ #if defined(CONFIG_EKF2_GNSS)
+diff --git a/src/modules/simulation/gz_bridge/CMakeLists.txt b/src/modules/simulation/gz_bridge/CMakeLists.txt
+index aa4b1be37e..c3ce51b759 100644
+--- a/src/modules/simulation/gz_bridge/CMakeLists.txt
++++ b/src/modules/simulation/gz_bridge/CMakeLists.txt
+@@ -70,6 +70,13 @@ if (gz-transport_FOUND)
+ 			module.yaml
+ 	)
+ 
++	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
++	   CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "15")
++		target_compile_options(modules__simulation__gz_bridge
++			PRIVATE -Wno-error=maybe-uninitialized
++		)
++	endif()
++
+     target_include_directories(modules__simulation__gz_bridge
+         PUBLIC
+             ${PX4_GZ_MSGS_BINARY_DIR}
+diff --git a/src/modules/simulation/gz_plugins/CMakeLists.txt b/src/modules/simulation/gz_plugins/CMakeLists.txt
+index 7fc65c8b5b..e7d94b2c9b 100644
+--- a/src/modules/simulation/gz_plugins/CMakeLists.txt
++++ b/src/modules/simulation/gz_plugins/CMakeLists.txt
+@@ -33,6 +33,14 @@
+ 
+ project(px4_gz_plugins)
+ 
++# GCC 15 can report false-positive maybe-uninitialized warnings from
++# gz-transport's std::string construction. Preserve the warning while keeping
++# it from being promoted to an error only for Gazebo plugin translation units.
++if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
++   CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "15")
++    add_compile_options(-Wno-error=maybe-uninitialized)
++endif()
++
+ if(NOT DEFINED ENV{GZ_DISTRO} OR NOT "$ENV{GZ_DISTRO}"  STREQUAL "harmonic")
+     find_package(gz-transport NAMES gz-transport gz-transport14 gz-transport13)
+     find_package(gz-sim NAMES gz-sim gz-sim9 gz-sim8)
+diff --git a/src/modules/uxrce_dds_client/CMakeLists.txt b/src/modules/uxrce_dds_client/CMakeLists.txt
+index e5fc481543..61c7548d2b 100644
+--- a/src/modules/uxrce_dds_client/CMakeLists.txt
++++ b/src/modules/uxrce_dds_client/CMakeLists.txt
+@@ -35,8 +35,12 @@ if(${CMAKE_VERSION} VERSION_LESS_EQUAL "3.15")
+ 	message(WARNING "skipping uxrce_dds_client, Micro-XRCE-DDS-Client needs to be fixed to work with CMAKE_VERSION ${CMAKE_VERSION}")
+ 
+ else()
+-
+-	set(microxrceddsclient_src_dir   ${CMAKE_CURRENT_SOURCE_DIR}/Micro-XRCE-DDS-Client)
++	if(CONFIG_UXRCE_DDS_CLIENT_USE_DDS_V3)
++		message(WARNING "Using Micro-XRCE-DDS-Client v3 for uxrce_dds_client module")
++		set(microxrceddsclient_src_dir   ${CMAKE_CURRENT_SOURCE_DIR}/Micro-XRCE-DDS-Client-v3)
++	else()
++		set(microxrceddsclient_src_dir   ${CMAKE_CURRENT_SOURCE_DIR}/Micro-XRCE-DDS-Client)
++	endif()
+ 	set(microxrceddsclient_build_dir ${CMAKE_CURRENT_BINARY_DIR})
+ 
+ 	px4_add_git_submodule(TARGET git_micro_xrce_dds_client PATH "${microxrceddsclient_src_dir}")
+diff --git a/src/modules/uxrce_dds_client/Kconfig b/src/modules/uxrce_dds_client/Kconfig
+index 6573e0cc0b..5806c94516 100644
+--- a/src/modules/uxrce_dds_client/Kconfig
++++ b/src/modules/uxrce_dds_client/Kconfig
+@@ -3,3 +3,10 @@ menuconfig MODULES_UXRCE_DDS_CLIENT
+ 	default n
+ 	---help---
+ 		Enable support for the UXRCE-DDS Client
++
++menuconfig UXRCE_DDS_CLIENT_USE_DDS_V3
++depends on MODULES_UXRCE_DDS_CLIENT
++	bool "use DDS v3"
++	default n
++	---help---
++		Enable support for Micro-XRCE-DDS-Client version 3.
+diff --git a/src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client-v3 b/src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client-v3
+new file mode 160000
+index 0000000000..c88fb537e8
+--- /dev/null
++++ b/src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client-v3
+@@ -0,0 +1 @@
++Subproject commit c88fb537e89a1095c49a6a535a55378d4c14cf2c
+diff --git a/src/modules/uxrce_dds_client/dds_topics.yaml b/src/modules/uxrce_dds_client/dds_topics.yaml
+index 7cc39d199c..2628bb1704 100644
+--- a/src/modules/uxrce_dds_client/dds_topics.yaml
++++ b/src/modules/uxrce_dds_client/dds_topics.yaml
+@@ -108,6 +108,20 @@ publications:
+     type: px4_msgs::msg::GimbalDeviceAttitudeStatus
+     rate_limit: 20.
+ 
++  - topic: /fmu/out/estimator_aid_src_aux_global_position
++    type: px4_msgs::msg::EstimatorAidSource2d
++    rate_limit: 5.
++
++  - topic: /fmu/out/estimator_aid_src_ev_pos
++    type: px4_msgs::msg::EstimatorAidSource2d
++    rate_limit: 20.
++  - topic: /fmu/out/estimator_aid_src_ev_hgt
++    type: px4_msgs::msg::EstimatorAidSource1d
++    rate_limit: 20.
++  - topic: /fmu/out/estimator_aid_src_ev_yaw
++    type: px4_msgs::msg::EstimatorAidSource1d
++    rate_limit: 20.
++
+ # Create uORB::Publication
+ subscriptions:
+   - topic: /fmu/in/register_ext_component_request
+diff --git a/src/modules/ekf2/EKF/aid_sources/external_vision/ev_local_height_contract.h b/src/modules/ekf2/EKF/aid_sources/external_vision/ev_local_height_contract.h
+new file mode 100644
+index 0000000000..97df628270
+--- /dev/null
++++ b/src/modules/ekf2/EKF/aid_sources/external_vision/ev_local_height_contract.h
+@@ -0,0 +1,3 @@
++#pragma once
++// This experiment supplies EV position in the established EKF-origin local NED frame.
++inline float ev_local_down_to_absolute_down(float local_down,float origin_altitude){return local_down-origin_altitude;}
+diff --git a/ROMFS/px4fmu_common/init.d-posix/airframes/4100_gz_s500_nav b/ROMFS/px4fmu_common/init.d-posix/airframes/4100_gz_s500_nav
+new file mode 100644
+index 0000000000..e7917a58fe
+--- /dev/null
++++ b/ROMFS/px4fmu_common/init.d-posix/airframes/4100_gz_s500_nav
+@@ -0,0 +1,61 @@
++#!/bin/sh
++#
++# @name Gazebo S500 downward-camera navigation vehicle
++#
++# @type Quadrotor
++#
++# Exact 500 mm motor diagonal: each arm is 0.25 m from the center,
++# with X/Y offsets of +/-0.176776695 m in Quad-X geometry.
++# PX4 allocator positions are FRD, so PY is the negative of Gazebo FLU Y.
++#
++
++. ${R}etc/init.d/rc.mc_defaults
++
++PX4_SIMULATOR=${PX4_SIMULATOR:=gz}
++PX4_GZ_WORLD=${PX4_GZ_WORLD:=default}
++PX4_SIM_MODEL=${PX4_SIM_MODEL:=s500_nav}
++
++param set-default SIM_GZ_EN 1
++
++param set-default CA_AIRFRAME 0
++param set-default CA_ROTOR_COUNT 4
++
++param set-default CA_ROTOR0_PX 0.176776695
++param set-default CA_ROTOR0_PY 0.176776695
++param set-default CA_ROTOR0_KM  0.05
++
++param set-default CA_ROTOR1_PX -0.176776695
++param set-default CA_ROTOR1_PY -0.176776695
++param set-default CA_ROTOR1_KM  0.05
++
++param set-default CA_ROTOR2_PX 0.176776695
++param set-default CA_ROTOR2_PY -0.176776695
++param set-default CA_ROTOR2_KM -0.05
++
++param set-default CA_ROTOR3_PX -0.176776695
++param set-default CA_ROTOR3_PY 0.176776695
++param set-default CA_ROTOR3_KM -0.05
++
++param set-default SIM_GZ_EC_FUNC1 101
++param set-default SIM_GZ_EC_FUNC2 102
++param set-default SIM_GZ_EC_FUNC3 103
++param set-default SIM_GZ_EC_FUNC4 104
++
++param set-default SIM_GZ_EC_MIN1 150
++param set-default SIM_GZ_EC_MIN2 150
++param set-default SIM_GZ_EC_MIN3 150
++param set-default SIM_GZ_EC_MIN4 150
++
++param set-default SIM_GZ_EC_MAX1 1000
++param set-default SIM_GZ_EC_MAX2 1000
++param set-default SIM_GZ_EC_MAX3 1000
++param set-default SIM_GZ_EC_MAX4 1000
++
++param set-default MPC_THR_HOVER 0.60
++# Gazebo is the sole simulation clock. Agent/PX4 wall-clock synchronization
++# would subtract an offset from Gazebo capture timestamps.
++param set-default UXRCE_DDS_SYNCT 0
++param set-default EKF2_EV_CTRL 15
++param set-default EKF2_HGT_REF 3
++param set-default EKF2_EV_DELAY 0
++param set-default NAV_DLL_ACT 2
+diff --git a/ROMFS/px4fmu_common/init.d-posix/airframes/4110_gz_s500_nav_aligned b/ROMFS/px4fmu_common/init.d-posix/airframes/4110_gz_s500_nav_aligned
+new file mode 100644
+index 0000000000..bf32a81dc7
+--- /dev/null
++++ b/ROMFS/px4fmu_common/init.d-posix/airframes/4110_gz_s500_nav_aligned
+@@ -0,0 +1,236 @@
++#!/bin/sh
++#
++# @name Gazebo S500 aligned OpenVINS/Bearing evaluation vehicle
++# @type Quadrotor
++#
++
++PX4_SIM_MODEL=s500_nav_aligned
++. ${R}etc/init.d-posix/airframes/4100_gz_s500_nav
++
++# The PX4 Gazebo bridge otherwise publishes simulator ground-truth odometry on
++# vehicle_visual_odometry, where it would be mixed with the evaluated model.
++param set-default SIM_GZ_EN_ODOM 0
++param set-default SIM_GZ_EN_GPS 0
++
++# No estimator profile in this evaluation may fuse simulated GNSS.
++param set-default EKF2_GPS_CTRL 0
++param set-default EKF2_EV_DELAY 0
++param set-default EKF2_AGP_DELAY 0
++param set-default EKF2_EVP_NOISE 0.1
++param set-default EKF2_EVA_NOISE 0.1
++param set-default EKF2_EVV_NOISE 0.1
++# Low-rate absolute localization can be domain-shifted relative to its offline
++# one-shot calibration. Keep that model covariance in evidence, but use a
++# conservative fusion floor so EKF2 applies low-gain corrections instead of
++# rejecting observations until local position becomes invalid.
++param set-default EKF2_AGP_NOISE 0.9
++
++# Shared vertical mission profile for route observation and every closed-loop
++# estimator mode. Keep final touchdown slow while shortening the 200 m climb
++# and high-altitude descent.
++param set-default MPC_Z_VEL_MAX_UP 5.0
++param set-default MPC_Z_V_AUTO_UP 5.0
++param set-default MPC_TKO_SPEED 5.0
++param set-default MPC_Z_VEL_MAX_DN 4.0
++param set-default MPC_Z_V_AUTO_DN 4.0
++param set-default MPC_LAND_SPEED 0.7
++
++case "${GAZEBO_ALIGNED_MODE}" in
++  bearing_only)
++    # GT EV is phase-gated to WARMUP/TAKEOFF/LAND; Bearing AGP owns ROUTE.
++    param set-default EKF2_EV_CTRL 13
++    param set-default EKF2_AGP_CTRL 1
++    param set-default EKF2_HGT_REF 0
++    param set-default EKF2_EV_NOISE_MD 1
++    # A valid AGP observation is intentionally allowed up to 200 m standard
++    # deviation. PX4 invalidates a previously valid estimate at 2.5x this
++    # parameter, so 80 m matches that declared upper fusion envelope.
++    param set-default COM_POS_FS_EPH 80.0
++    ;;
++  bearing_only_gt_velocity)
++    # Velocity-aided Bearing-only: the GT EV stream runs in every phase. The
++    # mission supervisor sets EKF2_EV_CTRL 12 (velocity + yaw, no position) for
++    # ROUTE so Bearing AGP owns XY while GT keeps velocity and attitude
++    # observable, and restores 13 before LAND. AGP_MODE 1 (dead-reckoning
++    # reset mode) keeps a rejected Bearing sample from resetting the position
++    # while EV velocity aiding is active.
++    param set-default EKF2_EV_CTRL 13
++    param set-default EKF2_AGP_CTRL 1
++    param set-default EKF2_AGP_MODE 1
++    param set-default EKF2_HGT_REF 0
++    param set-default EKF2_EV_NOISE_MD 1
++    param set-default COM_POS_FS_EPH 80.0
++    ;;
++  corrhead_v3_only)
++    # GT EV is phase-gated to WARMUP/TAKEOFF/LAND; CorrHead AGP owns ROUTE.
++    param set-default EKF2_EV_CTRL 13
++    param set-default EKF2_AGP_CTRL 1
++    param set-default EKF2_HGT_REF 0
++    param set-default EKF2_EV_NOISE_MD 1
++    param set-default COM_POS_FS_EPH 80.0
++    ;;
++  orthotrack_ev_agp)
++    # Bootstrap/landing truth EV; supervisor switches to pose-only EV11 for ROUTE.
++    param set-default EKF2_EV_CTRL 15
++    param set-default EKF2_AGP_CTRL 1
++    param set-default EKF2_HGT_REF 3
++    param set-default EKF2_EV_NOISE_MD 0
++    # Original capture stamps; delayed fusion horizon, not timestamp rewriting.
++    if [ "${GAZEBO_ALIGNED_ORTHOTRACK_DELAY_PROFILE}" = "common_200ms" ]; then
++      param set-default EKF2_DELAY_MAX 200
++    else
++      param set-default EKF2_DELAY_MAX 800
++    fi
++    param set-default EKF2_AGP_NOISE 0.9
++    param set-default EKF2_EV_QMIN 0
++    ;;
++  geovins_native)
++    param set-default EKF2_EV_CTRL 15
++    param set-default EKF2_AGP_CTRL 0
++    param set-default EKF2_HGT_REF 3
++    param set-default EKF2_EV_NOISE_MD 0
++    param set-default EKF2_DELAY_MAX 200
++    if [ "${GAZEBO_ALIGNED_H21_GEOVINS_AGP}" = "1" ]; then
++      # [H21-3] GeoVINS horizontal position enters as auxiliary global position
++      # during ROUTE (the supervisor switches EKF2_EV_CTRL 15 -> 14 -> 15 like
++      # the OT+OV arms). Same AGP mode and failsafe envelope as those arms.
++      param set-default EKF2_AGP_CTRL 1
++      param set-default EKF2_AGP_MODE 1
++      param set-default COM_POS_FS_EPH 80.0
++    fi
++    ;;
++  geovins_v2)
++    # [H23] GeoVINS V2: same EV15 profile as geovins_native during ground/takeoff/ROUTE. The landing uses
++    # simulator ground truth through the GNSS interface (HIL_GPS from landing_truth_gnss_bridge): the
++    # supervisor sets EKF2_GPS_CTRL 3 at LAND_EV_WARMUP and EKF2_EV_CTRL 0 / EKF2_HGT_REF 1 at LAND_HANDOVER.
++    # GNSS stays off at boot; checks are relaxed because the synthetic fix has no satellite geometry.
++    param set-default EKF2_EV_CTRL 15
++    param set-default EKF2_AGP_CTRL 0
++    param set-default EKF2_HGT_REF 3
++    param set-default EKF2_EV_NOISE_MD 0
++    param set-default EKF2_DELAY_MAX 200
++    param set-default EKF2_GPS_CTRL 0
++    param set-default EKF2_GPS_CHECK 0
++    param set-default EKF2_GPS_DELAY 0
++    param set-default EKF2_REQ_GPS_H 3.0
++    param set-default MAV_USEHILGPS 1
++    ;;
++  openvins_only)
++    param set-default EKF2_EV_CTRL 15
++    param set-default EKF2_AGP_CTRL 0
++    param set-default EKF2_HGT_REF 3
++    param set-default EKF2_EV_NOISE_MD 0
++    param set-default EKF2_AGP_NOISE 0.9
++    ;;
++  bearing_openvins_px4_native)
++    param set-default EKF2_EV_CTRL 15
++    param set-default EKF2_AGP_CTRL 1
++    param set-default EKF2_HGT_REF 3
++    param set-default EKF2_EV_NOISE_MD 0
++    param set-default COM_POS_FS_EPH 80.0
++    ;;
++  openvins_oracle_agp|ot_ov_sigma_simple|ot_ov_fixed_simple|ot_ov_sigma_delayed|ot_ov_fixed_delayed|aeromap_ov_delayed)
++    param set-default EKF2_EV_CTRL 15
++    param set-default EKF2_AGP_CTRL 1
++    param set-default EKF2_HGT_REF 3
++    param set-default EKF2_EV_NOISE_MD 0
++    param set-default EKF2_AGP_MODE 1
++    param set-default EKF2_DELAY_MAX 200
++    param set-default EKF2_EV_DELAY 0
++    param set-default EKF2_AGP_DELAY 0
++    param set-default COM_POS_FS_EPH 80.0
++    param set-default EKF2_AGP_NOISE 0.9
++    ;;
++  bearing_openvins_role_split)
++    # Boot with the full OpenVINS EV profile for ground, takeoff and landing.
++    # During ROUTE the mission supervisor sets EKF2_EV_CTRL 14 over MAVLink so
++    # Bearing AGP owns the horizontal position and OpenVINS keeps height,
++    # velocity and yaw; it restores 15 after re-anchoring before LAND.
++    param set-default EKF2_EV_CTRL 15
++    param set-default EKF2_AGP_CTRL 1
++    param set-default EKF2_HGT_REF 3
++    param set-default EKF2_EV_NOISE_MD 0
++    # No AGP fusion-timeout position reset while OpenVINS velocity aiding is
++    # active (Dead-reckoning reset mode); a rejected Bearing sample must not
++    # snap the EKF position and trip the position failsafe.
++    param set-default EKF2_AGP_MODE 1
++    param set-default COM_POS_FS_EPH 80.0
++    ;;
++  bearing_openvins_companion_align)
++    # Companion-side map-VIO alignment owns the single EV stream (OpenVINS
++    # motion translated by the Bearing-updated offset). No AGP, no GNSS.
++    param set-default EKF2_EV_CTRL 15
++    param set-default EKF2_AGP_CTRL 0
++    param set-default EKF2_HGT_REF 3
++    param set-default EKF2_EV_NOISE_MD 0
++    ;;
++  bearing_openvins_gnss_bias)
++    # Bearing map fixes enter as GNSS position (MAVLink HIL_GPS from the
++    # Bearing adapter; the simulator GNSS stays off). This activates EKF2's
++    # EV horizontal position bias estimator. GNSS checks are relaxed because
++    # the synthetic fix carries no satellite/DOP information.
++    param set-default EKF2_EV_CTRL 15
++    param set-default EKF2_AGP_CTRL 0
++    param set-default EKF2_HGT_REF 3
++    param set-default EKF2_EV_NOISE_MD 0
++    param set-default EKF2_GPS_CTRL 1
++    param set-default EKF2_GPS_CHECK 0
++    param set-default EKF2_GPS_DELAY 0
++    param set-default EKF2_REQ_GPS_H 3.0
++    # mavlink_receiver accepts HIL_GPS outside HIL mode only with this flag and
++    # the vehicle's own MAV_SYS_ID as message source.
++    param set-default MAV_USEHILGPS 1
++    ;;
++  route_observation)
++    # Dataset generation only: fuse Gazebo truth EV so the capture path is
++    # independent of every navigation model evaluated from the resulting bag.
++    param set-default EKF2_EV_CTRL 15
++    param set-default EKF2_AGP_CTRL 0
++    param set-default EKF2_HGT_REF 3
++    param set-default EKF2_EV_NOISE_MD 0
++    ;;
++  *)
++    echo "ERROR: invalid GAZEBO_ALIGNED_MODE: ${GAZEBO_ALIGNED_MODE}"
++    exit 1
++    ;;
++esac
++
++# 2026-10-07: never fly Return (RTL). Failsafe actions that would select Return land in place
++# instead (PX4 Land mode). Delete this block to restore the previous actions
++# (NAV_DLL_ACT 2, NAV_RCL_ACT 2, COM_LOW_BAT_ACT 3, COM_POS_LOW_ACT 3).
++param set-default NAV_DLL_ACT 3
++param set-default NAV_RCL_ACT 3
++param set-default COM_LOW_BAT_ACT 2
++param set-default COM_POS_LOW_ACT 5
++
++# 2026-10-07: jerk limit of autonomous modes 4 -> 6 m/s^3. PX4 plans each waypoint as if it had to
++# stop at the following one; with 4 m/s^3 that braking distance (about 32 m from 10 m/s) exceeds the
++# 22.5 m route spacing, so the speed dipped to about 8.7 m/s at every waypoint. Delete to restore 4.
++param set-default MPC_JERK_AUTO 6
++
++# Explicit output-only OFAT trial: values are validated/frozen by the runner.
++if [ -n "${GAZEBO_ALIGNED_EXPERIMENT_AGP_NOISE}" ]; then
++    param set EKF2_AGP_NOISE ${GAZEBO_ALIGNED_EXPERIMENT_AGP_NOISE}
++fi
++if [ -n "${GAZEBO_ALIGNED_EXPERIMENT_AGP_GATE}" ]; then
++    param set EKF2_AGP_GATE ${GAZEBO_ALIGNED_EXPERIMENT_AGP_GATE}
++fi
++# [H21-2] explicit EV noise-mode trial: 1 replaces the reported EV covariance by
++# the fixed EKF2_EVP/EVV/EVA_NOISE values (0.1 above); 0 is the usual reported mode.
++if [ -n "${GAZEBO_ALIGNED_EXPERIMENT_EV_NOISE_MD}" ]; then
++    param set EKF2_EV_NOISE_MD ${GAZEBO_ALIGNED_EXPERIMENT_EV_NOISE_MD}
++fi
++# [H21-3b] GeoVINS AGP floor trial: the frozen trial schema pins EKF2_AGP_NOISE 0.9 for the
++# geovins_native arm, so a lower PX4 floor is set explicitly here and recorded in the campaign manifest.
++if [ "${GAZEBO_ALIGNED_MODE}" = "geovins_native" ] && [ -n "${GAZEBO_ALIGNED_H21_PX4_AGP_NOISE}" ]; then
++    param set EKF2_AGP_NOISE ${GAZEBO_ALIGNED_H21_PX4_AGP_NOISE}
++fi
++
++# Closed-loop evidence profile controls logging only, never estimator parameters.
++if [ "${GAZEBO_ALIGNED_RECORDING_SCOPE}" = "closed_loop" ]; then
++    if [ "${GAZEBO_ALIGNED_RECORD_ULOG}" = "0" ]; then
++        param set SDLOG_BACKEND 0
++    else
++        param set SDLOG_BACKEND 1
++    fi
++fi

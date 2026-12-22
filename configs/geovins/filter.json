@@ -1,0 +1,37 @@
+{
+  "description": "GeoVINS V3 settings shared by the three configurations: native filter session (C270: pixel sigma 1.5 px per 1024 px of image width), map-point observation noise, joint initialization, matcher and the REGAIN map-packet inflation cap (built into native_geovins).",
+  "native": {
+    "max_track": 30,
+    "landmark_cap": 50,
+    "min_observations": 3,
+    "slam_cap": 25,
+    "slam_delay_s": 2.0,
+    "slam_in_update": 25,
+    "msckf_min_obs": 2,
+    "msckf_cap": 100,
+    "pixel_sigma_per_1024_px": 1.5,
+    "map_prior_sigma_m": [1.0, 1.0, 2.0]
+  },
+  "joint_init": {
+    "min_keyframes": 3,
+    "window_s": 5.0,
+    "max_span_s": 10.0,
+    "max_keyframes": 5,
+    "hold_velocity_prior": 0.1,
+    "bias_prior": [0.05, 0.10],
+    "refeed_imu_s": 0.5
+  },
+  "matcher": {
+    "seed": "patch registration (variant a02), then SuperPoint + LightGlue on the optical-perspective map crop",
+    "tracking": "SuperPoint + LightGlue; nearest map tile rotated to the estimated heading, or the ground-grid reprojection",
+    "pnp_ransac_px_per_1024": 3.0,
+    "pnp_median_px_per_1024": 2.0,
+    "reprojection": {
+      "gsd_m": 0.5,
+      "search_radius_m": 15.0,
+      "pnp_ransac_ground_m": 1.0,
+      "pnp_median_ground_m": 0.6666666666666666
+    }
+  },
+  "inflation": {"horizontal_cap_m": 5.0}
+}

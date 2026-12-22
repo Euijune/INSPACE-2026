@@ -1,0 +1,60 @@
+#!/bin/sh
+#
+# @name Gazebo S500 REGAIN navigation vehicle
+# @type Quadrotor
+#
+# The launcher overlays this file on the PX4 build's airframes in each run
+# (sim/launch/launch_route.py). Boot overrides (PX4_PARAM_*) from
+# configs/sim/px4.json take precedence over these defaults: PX4 boots on GNSS;
+# the mission supervisor switches EKF2 to external vision for ROUTE and back to
+# GNSS for landing.
+#
+
+PX4_SIM_MODEL=s500_nav_aligned
+. ${R}etc/init.d-posix/airframes/4100_gz_s500_nav
+
+# The PX4 Gazebo bridge would otherwise publish simulator ground-truth odometry
+# on vehicle_visual_odometry and its own GNSS; both stay off.
+param set-default SIM_GZ_EN_ODOM 0
+param set-default SIM_GZ_EN_GPS 0
+
+param set-default EKF2_EV_DELAY 0
+param set-default EKF2_AGP_DELAY 0
+param set-default EKF2_EVP_NOISE 0.1
+param set-default EKF2_EVA_NOISE 0.1
+param set-default EKF2_EVV_NOISE 0.1
+param set-default EKF2_AGP_NOISE 0.9
+
+# Vertical mission profile: shorter climb and high-altitude descent, slow touchdown.
+param set-default MPC_Z_VEL_MAX_UP 5.0
+param set-default MPC_Z_V_AUTO_UP 5.0
+param set-default MPC_TKO_SPEED 5.0
+param set-default MPC_Z_VEL_MAX_DN 4.0
+param set-default MPC_Z_V_AUTO_DN 4.0
+param set-default MPC_LAND_SPEED 0.7
+
+# External-vision profile used during ROUTE (EV position, velocity, yaw and
+# height; reported covariance; 200 ms fusion horizon). The simulated GNSS
+# arrives as MAVLink HIL_GPS; checks are relaxed because the synthetic fix has
+# no satellite geometry.
+param set-default EKF2_EV_CTRL 15
+param set-default EKF2_AGP_CTRL 0
+param set-default EKF2_HGT_REF 3
+param set-default EKF2_EV_NOISE_MD 0
+param set-default EKF2_DELAY_MAX 200
+param set-default EKF2_GPS_CTRL 0
+param set-default EKF2_GPS_CHECK 0
+param set-default EKF2_GPS_DELAY 0
+param set-default EKF2_REQ_GPS_H 3.0
+param set-default MAV_USEHILGPS 1
+
+# Never fly Return (RTL): failsafe actions that would select Return land in place.
+param set-default NAV_DLL_ACT 3
+param set-default NAV_RCL_ACT 3
+param set-default COM_LOW_BAT_ACT 2
+param set-default COM_POS_LOW_ACT 5
+
+# Jerk limit of autonomous modes 6 m/s^3 (PX4 default 4): with 4 m/s^3 the
+# braking distance from 10 m/s exceeds the waypoint spacing and the speed dips
+# at every waypoint.
+param set-default MPC_JERK_AUTO 6

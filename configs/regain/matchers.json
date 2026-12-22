@@ -1,0 +1,4 @@
+{
+  "lightglue_source": "weights/lightglue_source",
+  "torch_home": "weights/torch"
+}

@@ -1,0 +1,26 @@
+{
+  "description": "Locked geographic observation settings: 15 m search radius (inflation cap = radius / 3 = 5 m horizontal 1-sigma), R = match covariance + R_extra (east, north, yaw; m^2, m^2, rad^2).",
+  "search_radius_m": 15.0,
+  "match_covariance_scale": 1.0,
+  "extra_sigma_en_m": 0.0,
+  "extra_sigma_yaw_deg": 0.0,
+  "grid_process_en_m2_per_s": 0.25,
+  "grid_process_yaw_deg2_per_s": 0.25,
+  "extra_covariance_enu_yaw": [
+    [
+      7.022980034822264,
+      -0.7997544733866154,
+      0.0014617752103356732
+    ],
+    [
+      -0.7997544733866154,
+      1.4799930367912537,
+      -0.0014513539133108949
+    ],
+    [
+      0.0014617752103356732,
+      -0.0014513539133108949,
+      0.0001777614472566266
+    ]
+  ]
+}
