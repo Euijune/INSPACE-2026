@@ -53,3 +53,7 @@ firmware, flash `vendor/koadrone_koafc_default_v1.16.2.px4` (check the SHA-256 f
 
 HiTL needs `SYS_HITL 1`: the FC then uses simulated sensors and sends its motor outputs to the simulator. Fly no real
 vehicle in that state; set `SYS_HITL 0`, reboot and check that the sensors are real before any flight.
+
+## Changes
+
+Every change to the FC and the state folders are listed in `CHANGES.md`.

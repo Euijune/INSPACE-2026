@@ -1,0 +1,78 @@
+# heartbeat sys=1 comp=0 autopilot=12 type=2 base_mode=29
+### ver all
+ver all
+HW arch: KOADRONE_KOAFC
+PX4 git-hash: 0202d394a0c5db252c1c73d39aef0208c333bde8
+PX4 version: Release 1.16.2 (17826559)
+PX4 git-branch: 1.16
+Vendor version: 1.0.1 255 (16777727)
+OS: NuttX
+OS version: Release 12.12.0 (202113279)
+OS git-hash: 886acbbdb4f061e5c0ce1a76afbcfa7cb7df9849
+Build datetime: Nov  3 2026 17:40:39
+Build uri: localhost
+Build variant: default
+Toolchain: GNU GCC, 9.3.1 20200408 (release)
+PX4GUID: 0006000000003537333233335118001e003d
+MCU: STM32H7[4|5]xxx, rev. V
+nsh> [K
+### mavlink status
+mavlink status
+
+instance #0:
+	mavlink chan: #0
+	type:		GENERIC LINK OR RADIO
+	flow control: OFF
+	rates:
+	  tx: 486.5 B/s
+	  txerr: 0.0 B/s
+	  tx rate mult: 0.325
+	  tx rate max: 1200 B/s
+	  rx: 0.0 B/s
+	  rx loss: 0.0%
+	FTP enabled: YES, TX enabled: YES
+	mode: Normal
+	Forwarding: On
+	MAVLink version: 1
+	transport protocol: serial (/dev/ttyS1 @57600)
+
+instance #1:
+	mavlink chan: #1
+	type:		GENERIC LINK OR RADIO
+	flow control: OFF
+	rates:
+	  tx: 20207.1 B/s
+	  txerr: 0.0 B/s
+	  tx rate mult: 1.000
+	  tx rate max: 46080 B/s
+	  rx: 0.0 B/s
+	  rx loss: 0.0%
+	FTP enabled: YES, TX enabled: YES
+	mode: ExtVision
+	Forwarding: Off
+	MAVLink version: 1
+	transport protocol: serial (/dev/ttyS3 @921600)
+
+instance #2:
+	mavlink chan: #2
+	type:		USB CDC
+	flow control: OFF
+	rates:
+	  tx: 22856.6 B/s
+	  txerr: 0.0 B/s
+	  tx rate mult: 1.000
+	  tx rate max: 100000 B/s
+	  rx: 310.7 B/s
+	  rx loss: 0.4%
+	Received Messages:
+	  sysid:255, compid:190, Total: 50 (lost: 1503)
+	    msgid:   20, Rate:  nan Hz, last 1.63s ago
+	    msgid:   21, Rate:  nan Hz, last 2.26s ago
+	    msgid:  126, Rate: 17.9 Hz, last 0.05s ago
+	  sysid:  1, compid:191, Total: 3617 (lost: 0)
+	FTP enabled: YES, TX enabled: YES
+	mode: Onboard
+	Forwarding: On
+	MAVLink version: 2
+	transport protocol: serial (/dev/ttyACM0 @2000000)
+nsh> [K
