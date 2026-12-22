@@ -36,7 +36,7 @@ docs/         per-area documentation
 
 - **Desktop / replay machine:** Ubuntu 22.04, ROS 2 Humble, Gazebo Harmonic, PX4 v1.17.0 with `third_party/px4/px4.patch`, Micro-XRCE-DDS-Agent v3.0.1, OpenVINS (commit in `third_party/VERSIONS.md`), Eigen, OpenCV 4, Ceres 2.0, a CUDA GPU, and a Python 3.10 environment with PyTorch, kornia, OpenCV, SciPy and rasterio (`$REGAIN_PYTHON`).
 - **Board:** Jetson Xavier NX with JetPack 4.6 (CUDA 10.2), Python 3.6 with PyTorch 1.10; see `docs/xavier_setup.md`.
-- **Data** (not in this repository): reference maps (orthophoto and DSM per region), Gazebo environments and routes, C270 camera profiles, matcher weights, recordings, AerialVL records. They are in the REGAIN dataset at `REGAIN_DATA` (default `/data/regain_dataset` on the desktop; `~/regain_dataset` on the board).
+- **Data** (not in this repository): reference maps (orthophoto and DSM per region), Gazebo environments and routes, C270 camera profiles, matcher weights, recordings, AerialVL records. They are in the REGAIN dataset at `REGAIN_DATA` (default `/data/regain_dataset`, on the desktop and on the board; the board runtime is `/data/regain_runtime`).
 
 Environment variables: `REGAIN_DATA`, `REGAIN_RUNS` (outputs, default `~/regain_runs`), `REGAIN_PYTHON`, `REGAIN_BOARD` (ssh target or `~/.ssh/config` alias of the board, default `xavier`), `REGAIN_BOARD_ROOT` (default `~/REGAIN`), `PX4_ROOT`.
 
@@ -50,7 +50,7 @@ scripts/build_sim.sh                                  # ROS 2 package and Gazebo
 third_party/px4/setup_px4.sh   /path/to/PX4-Autopilot # PX4 v1.17.0 + patch (or point PX4_ROOT at an existing build)
 ```
 
-Board: `scripts/board/deploy.sh`, then on the board `scripts/board/link_data.sh && scripts/board/build.sh` (native filter, joint initialization, ALIKED CUDA operator). GeoVINS† on the board: `geovins/deploy.sh`.
+Board: `scripts/board/deploy.sh` and `scripts/board/sync_data.sh` (copies the maps, weights and tiles the board reads to `/data/regain_dataset` on the board), then on the board `scripts/board/build.sh` (native filter, joint initialization, ALIKED CUDA operator). GeoVINS† on the board: `geovins/deploy.sh`.
 
 ## Run
 

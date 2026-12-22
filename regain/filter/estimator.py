@@ -443,9 +443,9 @@ def external_vision(state, launch_enu, now_us, reset_counter=0, variance_floor=1
     """PX4 external-vision message fields (NED position, FRD attitude, variances).
 
     North and east are measured from the launch point (the EKF2 origin). Down is measured from the launch point
-    when ``map_origin_altitude_m`` is None; otherwise it is minus the altitude above mean sea level
-    (map up + altitude of the map origin), the height reference the stock PX4 EKF2 uses when external vision
-    becomes its height reference (``EKF2_HGT_REF`` = vision).
+    when ``map_origin_altitude_m`` is None; otherwise it is minus PX4's altitude, map up + ``map_origin_altitude_m``
+    (the altitude of the map origin in PX4's altitude frame, from the known start), which is the height frame of the
+    stock PX4 EKF2.
     """
     from .session import roundoff_psd
     stamp = state['stamp_us']

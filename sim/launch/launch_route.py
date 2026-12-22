@@ -273,6 +273,10 @@ def run(opt):
                 supervisor += ["--hold-release", opt.hold_release.resolve()]
             if opt.route_cutoff_s is not None:
                 supervisor += ["--route-cutoff-s", opt.route_cutoff_s]
+            if opt.gnss_fallback_at_route_s is not None:
+                supervisor += ["--gnss-fallback-at-route-s", opt.gnss_fallback_at_route_s]
+            if opt.ev_watchdog_s is not None:
+                supervisor += ["--ev-watchdog-s", opt.ev_watchdog_s]
             write_json(mission_dir / "supervisor_arguments.json", list(map(str, supervisor)))
             launch("mission", supervisor + ["--ros-args", "-p", "use_sim_time:=true"])
             launch("px4", [px4_build / "bin/px4", "-d", rootfs, "-w", rootfs], cwd=rootfs, process_env=px4_env)
@@ -347,6 +351,10 @@ def main():
     parser.add_argument("--hold-release", type=Path,
                         help="recording: hold until this JSON file reports swap_event_us (sim/mission/hold_release.py)")
     parser.add_argument("--route-cutoff-s", type=float, help="end ROUTE after this many simulation seconds (tests)")
+    parser.add_argument("--gnss-fallback-at-route-s", type=float,
+                        help="closed-loop test: fall back to GNSS this many simulation seconds into ROUTE")
+    parser.add_argument("--ev-watchdog-s", type=float,
+                        help="closed-loop: fall back to GNSS when the estimator output is older than this in ROUTE")
     parser.add_argument("--initialization-timeout-s", type=float, help="closed-loop hold budget (default 90 s)")
     parser.add_argument("--route-timeout-s", type=float, help="ROUTE limit in simulation seconds (default 1200)")
     parser.add_argument("--timeout-s", type=float, default=4500., help="wall-clock limit of the whole flight")

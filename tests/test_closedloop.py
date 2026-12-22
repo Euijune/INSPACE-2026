@@ -52,9 +52,8 @@ def test_closedloop_config_and_board_table():
     config.method_operator(settings['method'])
     for key in ('control_port', 'image_port', 'initialization_timeout_s', 'output_max_age_ms', 'stop_phases'):
         assert key in settings['link']
-    rows = [line.split('\t') for line in (ROOT / 'scripts' / 'board' / 'data_links.tsv').read_text().splitlines()
-            if line and not line.startswith('#')]
-    assert all(len(row) == 2 and row[1].startswith('~/') for row in rows)
-    regions = {Path(row[0]).parts[1] for row in rows if row[0].startswith('maps/')}
-    surfaces = {path.stem for path in (ROOT / 'configs' / 'regain' / 'surfaces').glob('*.json')}
-    assert surfaces <= regions
+    sync = (ROOT / 'scripts' / 'board' / 'sync_data.sh').read_text()
+    for part in ('/maps/*/*.tif.data.npy', '/weights/***', '/geovins/tiles/***'):
+        assert part in sync
+    for surface in (ROOT / 'configs' / 'regain' / 'surfaces').glob('*.json'):
+        assert json.loads(surface.read_text())['dop_path'].startswith('maps/')

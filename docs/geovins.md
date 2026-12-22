@@ -26,7 +26,7 @@ The thesis reports the first three configurations (`configs/geovins/configuratio
 | `geovins/fly.py` | One closed-loop flight and its score |
 | `geovins/replay.py` | Filter replay of a recorded flight with identical inputs, inflation off and/or on |
 | `geovins/score.py` | Flight and replay scoring (evaluation only) |
-| `geovins/deploy.sh`, `geovins/board/setup.sh`, `geovins/board/data_links.tsv` | Board copy, data links and native build |
+| `geovins/deploy.sh`, `geovins/board/setup.sh` | Board copy and native build (board data: `scripts/board/sync_data.sh`) |
 | `configs/geovins/` | Configurations, filter/matcher settings, link settings |
 
 The wire format between desktop and board is `drivers/closedloop/link.py` (shared with the REGAIN closed loop). The surfaces of the maps (map v3) and the routes are those of REGAIN (`configs/regain/`).
@@ -103,6 +103,6 @@ scripts/smoke/geovins.sh --flight   # additionally a KHU R1 closed-loop flight c
 ## Notes
 
 - The thesis flights ran with the board's desktop GUI off (`systemctl isolate multi-user.target`, which needs sudo on the board). `run_flight.sh` records the GUI state in `platform.txt`; it does not change it.
-- The board needs `~/regain_dataset` links to the map v3 arrays; `geovins/board/data_links.tsv` lists the board folders they come from.
+- The board reads the map arrays, weights and tiles from `/data/regain_dataset` on the board, copied by `scripts/board/sync_data.sh`.
 - `REGAIN_BOARD` may be an ssh host alias; the relay resolves the board's address for the TCP link with `ssh -G`.
 - Board outputs stay under `<board root>/runs/geovins/<flight>`; the relay copies them to `runtime/board/` after every flight.

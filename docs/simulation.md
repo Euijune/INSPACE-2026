@@ -6,7 +6,7 @@ Two flight modes use the same procedure:
 
 | Mode | GNSS during ROUTE | Who navigates ROUTE | Used for |
 |---|---|---|---|
-| `closed-loop` | withheld from EKF2 | the route estimator (REGAIN or GeoVINS† on the Xavier, through `drivers/closedloop/`) | closed-loop evaluation |
+| `closed-loop` | sent, not fused by EKF2 in ROUTE (`closed_loop_route_gnss` in `configs/sim/gnss.json`; `withheld` stops the fixes) | the route estimator (REGAIN or GeoVINS† on the Xavier, through `drivers/closedloop/`) | closed-loop evaluation |
 | `recording` | sent | PX4 on GNSS | recording camera and IMU input for open-loop replay (`drivers/openloop/`), smoke tests |
 
 ## Components
@@ -73,16 +73,22 @@ Main options (`--help` lists all):
 
 | Phase | What happens |
 |---|---|
-| WARMUP | The supervisor confirms the GNSS EKF2 profile (`EKF2_GPS_CTRL 3`, `EKF2_EV_CTRL 0`, barometer height reference `EKF2_HGT_REF 0` for the whole flight), sets the EKF origin to the launch point, uploads the mission at PX4's measured launch altitude plus the hold height, waits until PX4 telemetry has been ready for 2 s, then commands takeoff and arms. |
+| WARMUP | The supervisor confirms the GNSS EKF2 profile (`EKF2_GPS_CTRL 3`, `EKF2_EV_CTRL 0`, GNSS height reference `EKF2_HGT_REF 1`), sets the EKF origin to the launch point, uploads the mission at PX4's measured launch altitude plus the hold height, waits until PX4 telemetry has been ready for 2 s, then commands takeoff and arms. |
 | TAKEOFF | AUTO_TAKEOFF at 5 m/s to the hold height; the phase ends 2 s after PX4 enters AUTO_LOITER. |
 | ROUTE_AUX_WARMUP | GNSS hold. The EKF2 start point is written (`hold_start_ekf2.json`) and published once on the known-start topic. closed-loop: wait for the estimator's health message (below), at most 90 s from the hold start. recording: wait `--hold-s` or the release event. |
-| ROUTE_HANDOVER | closed-loop: EKF2 switches to `EKF2_GPS_CTRL 0`, `EKF2_EV_CTRL 15`, `EKF2_HGT_REF 0` (the external-vision height is an aid whose bias EKF2 estimates); done when EKF2 fuses external-vision position, height, velocity and yaw and no GNSS (15 s limit). recording: GNSS stays. |
-| ROUTE | AUTO_MISSION at 10 m/s (or the profile's speeds), 15 m acceptance radius; `route_start_ekf2.json` is written. GNSS fixes are withheld from EKF2 in closed-loop flights. |
+| ROUTE_HANDOVER | closed-loop: EKF2 switches to `EKF2_GPS_CTRL 0`, `EKF2_EV_CTRL 15`, `EKF2_HGT_REF 0`: the barometer becomes the height reference until the landing; the external-vision height is an aid whose bias EKF2 estimates; done when EKF2 fuses external-vision position, height, velocity and yaw and no GNSS (15 s limit). recording: GNSS stays. |
+| ROUTE | AUTO_MISSION at 10 m/s (or the profile's speeds), 15 m acceptance radius; `route_start_ekf2.json` is written. In closed-loop flights GNSS fixes keep arriving as from a real receiver, EKF2 does not fuse them (`EKF2_GPS_CTRL 0`); the PX4 geofence checks them (`GF_SOURCE 1`). |
 | LAND_EV_WARMUP | closed-loop: GNSS returns beside external vision (`EKF2_GPS_CTRL 3`, `EKF2_EV_CTRL 14`) until EKF2 fuses it (150 s limit). |
 | LAND_HANDOVER | closed-loop: external vision off (`EKF2_EV_CTRL 0`, `EKF2_HGT_REF 0`). |
 | LAND | AUTO_LAND at the current position (0.7 m/s near the ground) until touchdown and disarm, then DONE. |
 
-An abort during ROUTE goes through the same landing handover, so the vehicle always lands on GNSS. Abort reasons appear in `mission_result.json` (`failure`), e.g. `map_initialization_timeout`, `route_switch_timeout`, `route_timeout`, `px4_failsafe`.
+An abort during ROUTE goes through the same landing handover, so the vehicle always lands on GNSS: hold, GNSS back on beside external vision without its position (`landing_overlap`), external vision off once EKF2 fuses GNSS, land. Abort reasons appear in `mission_result.json` (`failure`), e.g. `map_initialization_timeout`, `route_switch_timeout`, `route_timeout`, `px4_failsafe`.
+
+**GNSS fallback.** The same path is the fallback from ROUTE to GNSS (`failure` = `gnss_fallback:<trigger>`, details in `ekf2_source_switches.gnss_fallback`):
+- a PX4 failsafe, including a geofence breach: the supervisor sets `GF_MAX_HOR_DIST` (farthest route point from the launch + 100 m) and `GF_MAX_VER_DIST` (hold height + 60 m) before arming (`geofence` in `configs/sim/px4.json`; `GF_ACTION 2` hold);
+- `--ev-watchdog-s S` (off by default): the newest estimator output is older than S seconds;
+- `--gnss-fallback-at-route-s S` (tests): S seconds into ROUTE.
+`drivers/closedloop/fly.py` passes both options and scores the fallback (`gnss_fallback`: time until EKF2 fuses GNSS, PX4's position and height resets, the estimate error when it started, the vehicle's movement until the landing command).
 
 ## Route estimator contract
 
@@ -107,7 +113,7 @@ Outputs required in a closed-loop flight:
 
 `/nav/ground_truth` exists only for scoring and the GNSS model and must not be used by an estimator.
 
-The known-start message is the EKF2 global position and heading at the hold start converted to map ENU: `position_enu_m`, `yaw_enu_rad`, `timestamp_sample_us`, `takeoff_complete_timestamp_us` (hold start), `latitude_deg`, `longitude_deg`, `altitude_amsl_m`, `heading_ned_rad`, `gnss_fused`, `gnss_seed`, `policy` (`target_altitude_known_start`), `truth_derived` (always false).
+The known-start message is the EKF2 global position and heading at the hold start converted to map ENU: `position_enu_m`, `yaw_enu_rad`, `timestamp_sample_us`, `takeoff_complete_timestamp_us` (hold start), `latitude_deg`, `longitude_deg`, `altitude_amsl_m`, `heading_ned_rad`, `gnss_fused`, `gnss_seed`, `policy` (`target_altitude_known_start`), `truth_derived` (always false). Its height is PX4's climb since the launch: map up = launch pad height + (PX4 altitude − PX4 altitude on the pad) (`height_source` `px4_climb_from_launch`), because PX4's absolute altitude follows its barometer height reference. `px4_map_origin_altitude_m` (PX4 pad altitude − pad map height) is the map origin's altitude in PX4's frame; the board hosts send external-vision down as −(map up + this value), so the height they send matches PX4.
 
 ### Sensor recorders
 

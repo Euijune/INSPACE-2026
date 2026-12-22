@@ -30,7 +30,7 @@ Joint initialization may start and commit only during the hold, at most 90 s aft
 | `drivers/closedloop/board/matcher.py` | board | Matcher process (reference map, ALIKED + LightGlue, patch and SuperPoint + LightGlue) and its client |
 | `drivers/closedloop/board/check.py` | board | Installation check, optionally with one seed and one tracking request on a frame |
 | `configs/closedloop/flight.json` | both | Default method and link settings (ports, time limits, output age, stop phases) |
-| `scripts/board/` | desktop/board | `deploy.sh`, `build.sh`, `link_data.sh`, `env.sh` (see `docs/xavier_setup.md`) |
+| `scripts/board/` | desktop/board | `deploy.sh`, `sync_data.sh`, `build.sh`, `env.sh` (see `docs/xavier_setup.md`) |
 
 The estimator itself is the shared package (`regain/`): `regain.host.Host` in real time with the matchers in their own process, `regain.filter.estimator.Estimator` and the native filter `native_regain`. Settings come from `configs/regain/` (observation noise, filter, joint initialization, matchers) and `configs/regain/c270_camera.json` (camera-IMU extrinsics, IMU noise, C270 JPEG tables); the camera intrinsics are those of the flight's camera profile and are checked against `/nav/camera/camera_info`.
 

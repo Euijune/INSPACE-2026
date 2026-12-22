@@ -56,7 +56,10 @@ def main():
     link_config = config["mavlink"]
     model = GnssErrorModel.from_config(args.config)
     origin = GeodeticOrigin(*json.loads(args.resolution.read_text())["origin"])
-    gates = GnssPhases(args.mode)
+    route_gnss = json.loads(args.config.read_text()).get("closed_loop_route_gnss", "withheld")
+    if route_gnss not in ("sent", "withheld"):
+        raise ValueError("closed_loop_route_gnss must be 'sent' or 'withheld'")
+    gates = GnssPhases(args.mode, route_sends=route_gnss == "sent")
     bias = BiasClock(model, args.seed)
 
     class Bridge(Node):
@@ -74,7 +77,7 @@ def main():
             self.create_subscription(SensorGps, "/fmu/out/vehicle_gps_position", self.on_gps, qos_profile_sensor_data)
             self.create_subscription(EstimatorStatusFlags, "/fmu/out/estimator_status_flags", self.on_flags,
                                      qos_profile_sensor_data)
-            row(evidence, event="started", mode=args.mode, seed=args.seed, seed_source="argument",
+            row(evidence, event="started", mode=args.mode, route_gnss=route_gnss, seed=args.seed, seed_source="argument",
                 truth_derived=False, sigma_enu_m=model.sigma_enu_m.tolist(), tau_s=model.tau_s,
                 rate_hz=1e6 / model.period_us, eph_m=model.eph_m, epv_m=model.epv_m, transport="mavlink_hil_gps")
 

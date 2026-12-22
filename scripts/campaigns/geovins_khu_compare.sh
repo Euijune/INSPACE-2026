@@ -8,11 +8,11 @@
 #
 # Before running: the board is prepared (REGAIN_BOARD_ROOT=... geovins/deploy.sh) and its GUI is off
 # (sudo systemctl isolate multi-user.target on the board); the script refuses to start while the GUI is on.
-# Usage: PX4_ROOT=DIR XRCE_AGENT=EXE REGAIN_BOARD_ROOT=DIR scripts/campaigns/geovins_khu_compare.sh [OUT]
+# Usage: PX4_ROOT=DIR REGAIN_BOARD_ROOT=DIR [XRCE_AGENT=EXE] scripts/campaigns/geovins_khu_compare.sh [OUT]
 #   OUT  new folder (default runs/geovins_khu_compare/<time>)
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
-: "${PX4_ROOT:?set PX4_ROOT}" "${XRCE_AGENT:?set XRCE_AGENT}" "${REGAIN_BOARD_ROOT:?set REGAIN_BOARD_ROOT}"
+: "${PX4_ROOT:?set PX4_ROOT}" "${REGAIN_BOARD_ROOT:?set REGAIN_BOARD_ROOT}"
 board="${REGAIN_BOARD:-xavier}"
 out="${1:-$root/runs/geovins_khu_compare/$(date +%Y%m%d-%H%M%S)}"
 if [ "$(ssh -T -o BatchMode=yes -o ConnectTimeout=8 "$board" 'systemctl is-active graphical.target' || true)" = active ]; then
@@ -21,7 +21,7 @@ if [ "$(ssh -T -o BatchMode=yes -o ConnectTimeout=8 "$board" 'systemctl is-activ
 fi
 mkdir -p "$out"
 source "$root/sim/launch/env.sh"
-export PX4_ROOT XRCE_AGENT REGAIN_BOARD_ROOT REGAIN_RUNS="${REGAIN_RUNS:-$root/runs}"
+export PX4_ROOT REGAIN_BOARD_ROOT REGAIN_RUNS="${REGAIN_RUNS:-$root/runs}"
 configurations=(geovins reprojection_regain reprojection_regain_aliked)
 routes=(KHU_R1 KHU_R2 KHU_R3)
 for r in "${!routes[@]}"; do

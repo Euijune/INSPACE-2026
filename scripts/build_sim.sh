@@ -89,7 +89,17 @@ if [ "$with_agent" = 1 ]; then
     fi
     cmake -S "$agent_src" -B "$sim_build/micro_xrce_agent_build" -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX="$sim_build/micro_xrce_agent" >/dev/null
-    cmake --build "$sim_build/micro_xrce_agent_build" -j "$(nproc)" --target install
+    # The agent's superbuild (UAGENT_SUPERBUILD) installs Fast-CDR, Fast-DDS and the client into
+    # CMAKE_INSTALL_PREFIX but not the agent; a second, non-superbuild pass installs the agent with a run path to
+    # the prefix's lib/. Fast-DDS needs foonathan_memory; ROS 2 Humble ships it (ROS_SETUP, default /opt/ros/humble).
+    ros_prefix="$(dirname "${ROS_SETUP:-/opt/ros/humble/setup.bash}")"
+    export CMAKE_PREFIX_PATH="$ros_prefix${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
+    cmake --build "$sim_build/micro_xrce_agent_build" -j "$(nproc)"
+    cmake -S "$agent_src" -B "$sim_build/micro_xrce_agent_build" -DUAGENT_SUPERBUILD=OFF \
+        -DCMAKE_INSTALL_RPATH='$ORIGIN/../lib' >/dev/null
+    cmake --build "$sim_build/micro_xrce_agent_build" -j "$(nproc)"
+    cmake --install "$sim_build/micro_xrce_agent_build" >/dev/null
+    test -x "$sim_build/micro_xrce_agent/bin/MicroXRCEAgent"
 fi
 
 echo "Built: $build/ros2, $sim_build/gz_plugins, $sim_build/python"

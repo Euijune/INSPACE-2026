@@ -99,6 +99,41 @@ def phase_times(events_csv):
     return times
 
 
+def fallback_summary(mission, fallback, phases, estimates_csv, truth_csv):
+    """GNSS fallback: time until EKF2 fused GNSS, PX4's position and height resets, the estimate error when it
+    started, and the vehicle's movement (truth) until the landing command. Evaluation only."""
+    switches = mission.get('ekf2_source_switches') or {}
+    start = float(fallback['sim_s'])
+    fused = switches.get('landing_gnss_fused_sim_s')
+    resets = [r for r in switches.get('estimate_resets') or [] if r.get('sim_time_s', -1) >= start]
+    out = dict(trigger=fallback.get('trigger'), started_sim_s=start, route_elapsed_s=fallback.get('route_elapsed_s'),
+               gnss_fused_after_s=(float(fused) - start) if fused is not None else None,
+               resets=[dict(sim_time_s=r['sim_time_s'], changed=r['changed'],
+                            delta_xy_m=float(np.hypot(*r['delta_xy_m'])), delta_z_m=r['delta_z_m']) for r in resets])
+    if not Path(truth_csv).is_file():
+        return out
+    tt, txyz = truth_positions(truth_csv)
+    if Path(estimates_csv).is_file():
+        rows = [r for r in read_csv(estimates_csv) if int(r['stamp_us']) / 1e6 <= start]
+        if rows:
+            r = rows[-1]
+            t = int(r['stamp_us']) / 1e6
+            est = np.array([float(r[k]) for k in ('east_m', 'north_m', 'up_m')])
+            ref = np.array([np.interp(t, tt, axis) for axis in txyz.T])
+            out['estimate_error_at_fallback'] = dict(horizontal_m=float(np.hypot(*(est[:2] - ref[:2]))),
+                                                     up_m=float(est[2] - ref[2]), age_s=start - t)
+    end = phases.get('LAND', tt[-1])
+    window = (tt >= start) & (tt <= end)
+    if window.any():
+        at = np.array([np.interp(start, tt, axis) for axis in txyz.T])
+        moved = txyz[window] - at
+        out['truth_until_land_command'] = dict(seconds=float(end - start),
+                                               max_horizontal_m=float(np.hypot(moved[:, 0], moved[:, 1]).max()),
+                                               max_up_change_m=float(np.abs(moved[:, 2]).max()),
+                                               up_change_at_end_m=float(moved[-1, 2]))
+    return out
+
+
 def score_flight(out):
     """Summary of one closed-loop flight folder written by ``geovins/fly.py`` (runtime/, scoring/)."""
     out = Path(out)
@@ -137,6 +172,10 @@ def score_flight(out):
         xyz = np.array([[float(r[k]) for k in ('east_m', 'north_m', 'up_m')] for r in rows]).reshape(-1, 3)
         summary['route_position'] = position_error(times, xyz, scoring / 'ground_truth.csv', begin, end)
         summary['estimates_sent'] = len(rows)
+    fallback = (mission.get('ekf2_source_switches') or {}).get('gnss_fallback')
+    if fallback is not None:
+        summary['gnss_fallback'] = fallback_summary(mission, fallback, phases, board / 'estimates.csv',
+                                                    scoring / 'ground_truth.csv')
     if (board / 'summary.json').is_file():
         host = json.loads((board / 'summary.json').read_text())
         summary['board'] = {k: host.get(k) for k in ('failed', 'error', 'host', 'link', 'real_time_factor',

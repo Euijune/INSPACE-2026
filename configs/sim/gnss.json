@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
-  "note": "Simulated GNSS receiver sent to PX4 as MAVLink HIL_GPS. Position error is a stationary, independent first-order Gauss-Markov bias per map axis (east, north, up): b[k+1] = phi*b[k] + sigma*sqrt(1-phi^2)*n[k], phi = exp(-dt/tau). sigma follows the u-blox NEO-M8 datasheet (SBAS) used on the real S500. eph/epv are the accuracies reported to EKF2. The bias process runs in every phase; fixes are withheld from PX4 during ROUTE in closed-loop flights.",
+  "note": "Simulated GNSS receiver sent to PX4 as MAVLink HIL_GPS. Position error is a stationary, independent first-order Gauss-Markov bias per map axis (east, north, up): b[k+1] = phi*b[k] + sigma*sqrt(1-phi^2)*n[k], phi = exp(-dt/tau). sigma follows the u-blox NEO-M8 datasheet (SBAS) used on the real S500. eph/epv are the accuracies reported to EKF2. The bias process runs in every phase. 'closed_loop_route_gnss': 'sent' keeps sending fixes during ROUTE in closed-loop flights, as a real receiver does (EKF2 does not fuse them, EKF2_GPS_CTRL 0; the geofence with GF_SOURCE 1 and the GNSS fallback use them); 'withheld' stops them.",
+  "closed_loop_route_gnss": "sent",
   "sigma_enu_m": [1.7, 1.7, 2.2],
   "tau_s": 60.0,
   "period_us": 100000,

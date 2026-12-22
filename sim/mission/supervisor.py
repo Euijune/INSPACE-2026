@@ -81,10 +81,14 @@ def gnss_ground_position_ready(message, flags):
             and bool(flags.get('cs_yaw_align')))
 
 
-def route_switch_done(flags):
-    """ROUTE_HANDOVER complete: external-vision position, height, velocity and yaw fused, GNSS not."""
-    return (all(flags.get(k) for k in ('cs_ev_pos', 'cs_ev_hgt', 'cs_ev_vel', 'cs_ev_yaw'))
-            and not flags.get('cs_gnss_pos', True))
+EV_CTRL_FLAGS = ((1, 'cs_ev_pos'), (2, 'cs_ev_hgt'), (4, 'cs_ev_vel'), (8, 'cs_ev_yaw'))
+
+
+def route_switch_done(flags, ev_ctrl=15):
+    """ROUTE_HANDOVER complete: EKF2 fuses every external-vision component enabled in EKF2_EV_CTRL (bit 0 horizontal
+    position, 1 height, 2 velocity, 3 yaw) and no GNSS position."""
+    wanted = [name for bit, name in EV_CTRL_FLAGS if int(ev_ctrl) & bit]
+    return all(flags.get(k) for k in wanted) and not flags.get('cs_gnss_pos', True)
 
 
 def retarget_mission_altitude(items, altitude_m):
@@ -199,6 +203,11 @@ def parse_arguments(args=None):
     parser.add_argument('--hold-release', type=Path,
                         help='recording: hold until this JSON file reports swap_event_us (see hold_release.py)')
     parser.add_argument('--route-cutoff-s', type=float, help='end ROUTE early (integration tests only)')
+    parser.add_argument('--gnss-fallback-at-route-s', type=float,
+                        help='closed-loop test: fall back to GNSS this many simulation seconds into ROUTE')
+    parser.add_argument('--ev-watchdog-s', type=float,
+                        help='closed-loop: fall back to GNSS when the newest estimator output is older than this during '
+                             'ROUTE (default: off)')
     opt, ros_args = parser.parse_known_args(args)
     if opt.mode != 'recording' and (opt.hold_s is not None or opt.hold_release is not None):
         parser.error('--hold-s and --hold-release are recording options')
@@ -206,6 +215,10 @@ def parse_arguments(args=None):
         parser.error('--hold-s must be finite, nonnegative and not combined with --hold-release')
     if opt.route_cutoff_s is not None and (not math.isfinite(opt.route_cutoff_s) or opt.route_cutoff_s <= 0):
         parser.error('route cutoff must be finite and positive')
+    for name in ('gnss_fallback_at_route_s', 'ev_watchdog_s'):
+        value = getattr(opt, name)
+        if value is not None and (opt.mode != 'closed-loop' or not math.isfinite(value) or value <= 0):
+            parser.error('--' + name.replace('_', '-') + ' must be finite and positive, in closed-loop flights')
     return opt, ros_args
 
 
@@ -217,6 +230,7 @@ def main(args=None):
     gnss_params = ekf2['gnss']
     route_params = ekf2['route_external_vision']
     landing_params = {'LAND_EV_WARMUP': ekf2['landing_overlap'], 'LAND_HANDOVER': ekf2['landing_gnss']}
+    geofence = px4_config.get('geofence')
 
     import rclpy
     from rclpy.node import Node
@@ -248,6 +262,12 @@ def main(args=None):
                              arrival_radius_m=opt.arrival_radius, horizontal_reference=reference)
 
     plan = plan_at(*ekf_origin[:2])
+    # Geofence around the launch point (GF_MAX_HOR_DIST, GF_MAX_VER_DIST): the farthest route point plus a margin.
+    fence_params = None
+    if geofence is not None and opt.mode == 'closed-loop':
+        farthest = max(math.hypot(x-spawn[0], y-spawn[1]) for x, y in route.absolute_waypoints_enu_m)
+        fence_params = dict(GF_MAX_HOR_DIST=round(farthest+float(geofence['horizontal_margin_m']), 1),
+                            GF_MAX_VER_DIST=round(opt.altitude+float(geofence['vertical_margin_m']), 1))
     output_dir = opt.output.parent
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -296,6 +316,9 @@ def main(args=None):
             self.hold_seed = None
             self.route_seed = None
             self.cutoff_exercised = False
+            self.fallback = None
+            self.fence_confirmed = fence_params is None
+            self.ev_fresh_sim = None
             self.release = (HoldRelease(opt.hold_release, output_dir / 'route_schedule.json')
                             if opt.hold_release is not None else None)
             self.known_start = self.create_publisher(String, KNOWN_START, known_start_qos())
@@ -358,7 +381,8 @@ def main(args=None):
             return capture_gnss_seed(
                 converter, self.global_position, self.local, receipt_sim_us=round(self.sim()*1e6),
                 boundary_sim_us=boundary_sim_us, phase=phase,
-                gnss_fused=bool(self.flags.get('cs_gnss_pos')), gnss_seed=opt.gnss_seed)
+                gnss_fused=bool(self.flags.get('cs_gnss_pos')), gnss_seed=opt.gnss_seed,
+                launch_altitude_px4=self.launch_altitude_px4, launch_up_m=spawn[2])
 
         def write_seed(self, name, payload):
             with (output_dir/name).open('x') as stream:
@@ -502,6 +526,18 @@ def main(args=None):
                 self.emit('px4_param_set', param=name, value=value)
             return False
 
+        def request_float_param(self, name, value, now):
+            """Ask PX4 for one float parameter once per second until PARAM_VALUE confirms it."""
+            reported = self.transport.param_float(name)
+            if reported is not None and abs(reported-float(value)) <= 1e-3*max(1., abs(float(value))):
+                return True
+            key = ('param', name, value)
+            if now-self.last_command.get(key, -math.inf) >= 1.:
+                self.transport.set_param_float(name, float(value))
+                self.last_command[key] = now
+                self.emit('px4_param_set', param=name, value=float(value))
+            return False
+
         def request_params(self, values, now):
             return all([self.request_int_param(name, value, now) for name, value in values.items()])
 
@@ -532,7 +568,7 @@ def main(args=None):
             if not self.request_params(route_params, now):
                 return False
             self.route_switch.setdefault('params_confirmed_sim_s', sim)
-            if not (ready and route_switch_done(self.flags)):
+            if not (ready and route_switch_done(self.flags, route_params.get('EKF2_EV_CTRL', 15))):
                 return False
             if 'ev_fused_sim_s' not in self.route_switch:
                 self.route_switch.update(ev_fused_sim_s=sim, flags_after=dict(self.flags))
@@ -700,6 +736,11 @@ def main(args=None):
                     return
             if not self.gnss_profile_confirmed(now):
                 return   # the WARMUP timeouts bound this
+            if not self.fence_confirmed:
+                if not all([self.request_float_param(n, v, now) for n, v in fence_params.items()]):
+                    return
+                self.fence_confirmed = True
+                self.emit('geofence_confirmed', params=dict(fence_params), source=geofence.get('note'))
             if self.local is None or not gnss_ground_position_ready(self.local, self.flags):
                 return
             if self.transport.target_system is None or self.transport.target_component is None:
@@ -836,10 +877,31 @@ def main(args=None):
                 self.transition(self.machine.confirm_land_handover)
                 self.command(21, [0., 0., 0., math.nan, math.nan, math.nan, math.nan])
 
+        def gnss_fallback(self, trigger, sim, **details):
+            """Leave ROUTE for GNSS: the abort path holds, turns GNSS back on beside external vision (no EV position),
+            waits until EKF2 fuses GNSS, turns external vision off and lands."""
+            local = self.local
+            self.fallback = dict(trigger=trigger, sim_s=sim, route_elapsed_s=sim-self.phase_started,
+                                 px4_local_xyz_m=[float(local.x), float(local.y), float(local.z)] if local else None,
+                                 flags_before=dict(self.flags), **details)
+            self.emit('gnss_fallback', **json_safe(self.fallback))
+            self.abort('gnss_fallback:'+trigger)
+
         def route_tick(self, now, sim):
             if sim-self.phase_started > opt.route_timeout:
                 self.abort('route_timeout')
                 return
+            if opt.gnss_fallback_at_route_s is not None and sim-self.phase_started >= opt.gnss_fallback_at_route_s:
+                self.gnss_fallback('scheduled_test', sim)
+                return
+            if opt.ev_watchdog_s is not None:
+                stamp = self.health.get('timestamp_sample_us') if isinstance(self.health, dict) else None
+                if isinstance(stamp, (int, float)) and math.isfinite(stamp):
+                    self.ev_fresh_sim = stamp/1e6
+                age = sim-(self.ev_fresh_sim if self.ev_fresh_sim is not None else self.phase_started)
+                if age > opt.ev_watchdog_s:
+                    self.gnss_fallback('estimator_output_lost', sim, output_age_s=age)
+                    return
             if self.status.nav_state == VehicleStatus.NAVIGATION_STATE_AUTO_MISSION:
                 self.mission_started = True
             elif not self.mission_started and now-self.mission_command_time < 10.:
@@ -880,6 +942,8 @@ def main(args=None):
                             param_confirmations=list(self.param_confirmations),
                             estimate_resets=list(self.estimate_resets),
                             landing_gnss_fused_sim_s=self.landing_gnss_confirmed_s,
+                            gnss_fallback=self.fallback,
+                            geofence=fence_params,
                             landing_ev_off_emitted=self.landing_ev_off_emitted,
                             landing_gnss_wait_timeout_s=LANDING_GNSS_TIMEOUT_S,
                             last_reported={n: self.transport.param_int32(n)

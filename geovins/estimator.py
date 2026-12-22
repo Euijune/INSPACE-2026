@@ -27,8 +27,8 @@ class GeovinsEstimator(Estimator):
         self.seed_yaw = None
         self.seed_yaw_offset = None
         self.last_sent = None
-        # External-vision down is minus the altitude above mean sea level when set (stock PX4 EKF2),
-        # otherwise it is measured from the launch point.
+        # External-vision down is minus PX4's altitude when set from the known start (px4_map_origin_altitude_m,
+        # the map origin's altitude in PX4's altitude frame; stock PX4 EKF2), otherwise from the launch point.
         self.map_origin_altitude_m = None
 
     def set_seed(self, position, yaw_enu_rad=None):

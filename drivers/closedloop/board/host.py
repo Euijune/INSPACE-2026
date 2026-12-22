@@ -268,9 +268,9 @@ class BoardFlight(object):
         if joint.binary is None and not os.access(str(paths.binary('joint_init')), os.X_OK):
             raise FileNotFoundError('joint_init not built: {}'.format(paths.binary('joint_init')))
         self.launch = [float(v) for v in flight['launch_position_map_m']]
-        # EV down is minus the altitude above mean sea level when the flight gives the map origin altitude
-        # (stock PX4 EKF2); otherwise it is measured from the launch point.
-        self.map_origin_altitude_m = flight.get('map_origin_altitude_m')
+        # EV down is minus PX4's altitude (stock PX4 EKF2) once the known start gives the map origin altitude in
+        # PX4's altitude frame (px4_map_origin_altitude_m); before that, and without it, it is from the launch point.
+        self.map_origin_altitude_m = None
         settings = matcher_settings(flight, self.route, out, device)
         started = time.monotonic()
         self.matcher_process, self.matcher_conn, self.matcher_info = start_matcher(
@@ -361,7 +361,16 @@ class BoardFlight(object):
                     self.clock.sync(values[0])
                     self.intake.put([values[1] / 1e6] + list(values[2:]))
                 elif kind in (b'P', b'S'):
-                    self.events.append((kind, payload.decode()))
+                    text = payload.decode()
+                    if kind == b'S' and self.map_origin_altitude_m is None:
+                        try:
+                            value = json.loads(text).get('px4_map_origin_altitude_m')
+                            if value is not None and math.isfinite(float(value)):
+                                self.map_origin_altitude_m = float(value)
+                                self.record(dict(type='ev_height_reference', px4_map_origin_altitude_m=float(value)))
+                        except (TypeError, ValueError, AttributeError):
+                            pass
+                    self.events.append((kind, text))
                 elif kind == b'E':
                     self.record(dict(type='end_of_flight'))
                     break

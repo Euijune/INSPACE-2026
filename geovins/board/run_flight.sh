@@ -10,13 +10,13 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 flight=$1; out=$2; limit=$3
 [[ "$limit" =~ ^[0-9]+$ ]]
-runtime=${REGAIN_BOARD_RUNTIME:-$HOME/h56_geovins_msckf/runtime}
+runtime=${REGAIN_BOARD_RUNTIME:-/data/regain_runtime}
 python=${REGAIN_BOARD_PYTHON:-$runtime/env36/bin/python}
 prefix="$runtime/prefix/usr"
 exec 9>"$repo/.board.lock"
 flock -w 60 9
 mkdir -p "$out"
-export REGAIN_DATA="${REGAIN_DATA:-$HOME/regain_dataset}"
+export REGAIN_DATA="${REGAIN_DATA:-/data/regain_dataset}"
 export PYTHONPATH="$repo${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1
 export OPENBLAS_CORETYPE=ARMV8 OPENBLAS_NUM_THREADS=1 HF_HUB_OFFLINE=1
 export LD_LIBRARY_PATH="$prefix/lib:$prefix/lib/aarch64-linux-gnu:${LD_LIBRARY_PATH:-}"

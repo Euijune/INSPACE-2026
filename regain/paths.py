@@ -4,7 +4,7 @@ Every location comes from an environment variable with a default, so no code in
 this repository holds an absolute path:
 
 - ``REGAIN_ROOT``: repository root (default: the parent of this package).
-- ``REGAIN_DATA``: data root (default ``/data/regain_dataset`` on the desktop; board scripts set ``~/regain_dataset``).
+- ``REGAIN_DATA``: data root (default ``/data/regain_dataset``, the same path on the desktop and the board).
 - ``REGAIN_RUNS``: run output root (default ``~/regain_runs``).
 - ``REGAIN_BOARD``: ssh target of the Jetson Xavier NX, an ~/.ssh/config alias or user@host (default ``xavier``).
 - ``REGAIN_BOARD_ROOT``: repository copy on the board (default ``~/REGAIN``).
@@ -18,8 +18,8 @@ _PACKAGE = Path(__file__).resolve().parent
 
 BOARD_DEFAULT = 'xavier'
 BOARD_ROOT_DEFAULT = '~/REGAIN'
-BOARD_PYTHON_DEFAULT = '~/h56_geovins_msckf/runtime/env36/bin/python'
-BOARD_TORCH_PYTHON_DEFAULT = '~/h56_geovins_msckf/runtime/sp_lg_py36/bin/python'
+BOARD_PYTHON_DEFAULT = '/data/regain_runtime/env36/bin/python'
+BOARD_TORCH_PYTHON_DEFAULT = '/data/regain_runtime/sp_lg_py36/bin/python'
 
 
 def _directory(variable, default):

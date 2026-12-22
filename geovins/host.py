@@ -180,7 +180,12 @@ class GeovinsHost(object):
             return
         self.known = seed
         self.core.set_seed(seed['position_enu_m'], seed.get('yaw_enu_rad'))
+        # External-vision height in PX4's altitude frame (geovins/estimator.py), when the known start gives it.
+        origin_altitude = seed.get('px4_map_origin_altitude_m')
+        if origin_altitude is not None and math.isfinite(float(origin_altitude)):
+            self.core.map_origin_altitude_m = float(origin_altitude)
         evidence = {k: seed.get(k) for k in ('position_enu_m', 'yaw_enu_rad', 'source', 'truth_derived',
+                                             'height_source', 'px4_map_origin_altitude_m',
                                              'pre_route_source', 'gnss_seed', 'capture_phase', 'timestamp_sample_us')}
         self.row('events', [self.now_us(), 'known_start', json.dumps(evidence)])
 

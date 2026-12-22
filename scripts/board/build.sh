@@ -9,7 +9,7 @@
 #
 # Usage: scripts/board/build.sh [native] [joint_init] [aliked] [--force]
 #   Without step names every missing output is built; --force rebuilds the named (or all) steps.
-# Environment: REGAIN_BOARD_RUNTIME (default ~/h56_geovins_msckf/runtime: prefix/, ceres/, open_vins/, env36/),
+# Environment: REGAIN_BOARD_RUNTIME (default /data/regain_runtime: prefix/, ceres/, open_vins/, env36/),
 #   OPENVINS_SOURCE (default $REGAIN_BOARD_RUNTIME/open_vins), CERES_PREFIX (default $REGAIN_BOARD_RUNTIME/ceres),
 #   TORCHVISION_SOURCE (default build/src/vision-v0.11.1, cloned from GitHub when missing),
 #   ALIKED_OP (copy this deform_conv2d_cuda.so instead of compiling; it is checked the same way).

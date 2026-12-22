@@ -27,12 +27,12 @@ Build outputs go to `build/` and run outputs to `$REGAIN_RUNS`; both are outside
 
 - No absolute paths in code. Use `regain/paths.py`:
   - `REGAIN_ROOT`: repository root (default: derived from the package location).
-  - `REGAIN_DATA`: data root (default `/data/regain_dataset` on the desktop; the board scripts set `~/regain_dataset`).
+  - `REGAIN_DATA`: data root (default `/data/regain_dataset`, on the desktop and on the board).
   - `REGAIN_RUNS`: run output root (default `~/regain_runs`).
   - `REGAIN_BOARD`: ssh target of the Xavier (default `xavier`), `REGAIN_BOARD_ROOT` (default `~/REGAIN` on the board).
   - `REGAIN_BOARD_PYTHON` / `REGAIN_BOARD_TORCH_PYTHON`: Python interpreters on the board.
 - Data layout under `$REGAIN_DATA` (subfolders are added by area as needed): `maps/`, `environments/`, `cameras/`, `weights/`, `routes/`, `recordings/`, `aerialvl/`.
-- Data is never copied into the repository. The code reads the REGAIN dataset at `$REGAIN_DATA` (default `/data/regain_dataset` on the desktop, `~/regain_dataset` on the board). On the board, `scripts/board/link_data.sh` builds `$REGAIN_DATA` as symlinks from `scripts/board/data_links.tsv` (`relative/path/under/REGAIN_DATA<TAB>existing/board/source`).
+- Data is never copied into the repository. The code reads the REGAIN dataset at `$REGAIN_DATA` (default `/data/regain_dataset`, on the desktop and on the board). `scripts/board/sync_data.sh` copies the part the board reads (array-backed maps, weights, GeoVINS tiles) from the desktop.
 
 ## Code
 

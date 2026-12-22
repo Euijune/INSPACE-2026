@@ -35,6 +35,10 @@ def main():
     parser.add_argument('--board-root', default=None, help='repository copy on the board (default $REGAIN_BOARD_ROOT)')
     parser.add_argument('--route-cutoff-s', type=float, default=None, help='end ROUTE after S simulation seconds (tests)')
     parser.add_argument('--timeout-s', type=float, default=None, help='wall-clock limit of the whole flight')
+    parser.add_argument('--gnss-fallback-at-route-s', type=float, default=None,
+                        help='test: fall back to GNSS this many simulation seconds into the waypoints')
+    parser.add_argument('--ev-watchdog-s', type=float, default=None,
+                        help='fall back to GNSS when the newest estimator output is older than this (waypoints)')
     parser.add_argument('--lock-held', action='store_true', help='the caller holds the Gazebo lock')
     parser.add_argument('--score-only', action='store_true', help='only score an existing flight folder')
     args = parser.parse_args()
@@ -52,6 +56,10 @@ def main():
             command += ['--route-cutoff-s', str(args.route_cutoff_s)]
         if args.timeout_s is not None:
             command += ['--timeout-s', str(args.timeout_s)]
+        if args.gnss_fallback_at_route_s is not None:
+            command += ['--gnss-fallback-at-route-s', str(args.gnss_fallback_at_route_s)]
+        if args.ev_watchdog_s is not None:
+            command += ['--ev-watchdog-s', str(args.ev_watchdog_s)]
         if args.lock_held:
             command.append('--lock-held')
         status = subprocess.call(command, env=dict(os.environ, GEOVINS_FLIGHT=str(out / 'geovins_flight.json')))
