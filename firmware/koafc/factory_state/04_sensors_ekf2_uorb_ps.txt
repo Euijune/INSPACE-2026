@@ -1,0 +1,184 @@
+# heartbeat sys=1 comp=0 autopilot=12 type=2 base_mode=29
+### sensors status
+sensors status
+selected gyro: 6684706 (1)
+validator: best: 0, prev best: 0, failsafe: NO (0 events)
+sensor #0, prio: 50, state: OK
+	val:  -0.0078, lp:  -0.0012 mean dev:   0.0000 RMS:   0.1299 conf:   1.0000
+	val:   0.0001, lp:   0.0014 mean dev:   0.0000 RMS:   0.1438 conf:   1.0000
+	val:  -0.0026, lp:   0.0000 mean dev:  -0.0000 RMS:   0.1339 conf:   1.0000
+sensor #1, prio: 50, state: OK
+	val:   0.0061, lp:   0.0004 mean dev:   0.0000 RMS:   0.1292 conf:   1.0000
+	val:   0.0026, lp:   0.0015 mean dev:   0.0000 RMS:   0.1438 conf:   1.0000
+	val:  -0.0073, lp:  -0.0010 mean dev:   0.0000 RMS:   0.1330 conf:   1.0000
+
+selected accel: 6946850 (1)
+validator: best: 0, prev best: 0, failsafe: NO (0 events)
+sensor #0, prio: 50, state: OK
+	val:  -0.0349, lp:  -0.0533 mean dev:  -0.0005 RMS:   0.3958 conf:   1.0000
+	val:   0.5512, lp:   0.5545 mean dev:   0.0013 RMS:   0.3178 conf:   1.0000
+	val:  -9.8626, lp:  -9.8385 mean dev:  -0.0062 RMS:   0.3892 conf:   1.0000
+sensor #1, prio: 50, state: OK
+	val:  -0.1165, lp:  -0.1124 mean dev:  -0.0006 RMS:   0.3864 conf:   1.0000
+	val:   0.5878, lp:   0.6003 mean dev:   0.0013 RMS:   0.3156 conf:   1.0000
+	val:  -9.7396, lp:  -9.8097 mean dev:  -0.0061 RMS:   0.3924 conf:   1.0000
+
+validator: best: -1, prev best: -1, failsafe: NO (0 events)
+
+[vehicle_air_data] selected BARO: 15234825 (0)
+validator: best: 0, prev best: 0, failsafe: NO (0 events)
+sensor #0, prio: 75, state: OK
+	val: 100373.1563, lp: 100373.5078 mean dev:  -0.2201 RMS:   0.2999 conf:   1.0000
+	val:  40.7781, lp:  40.7339 mean dev:   0.0998 RMS:   0.0657 conf:   1.0000
+	val:  79.5497, lp:  79.5316 mean dev:   0.0087 RMS:   0.0245 conf:   1.0000
+BARO 15234825 EN: 1, offset: 0.000, Ext
+
+Airspeed status:
+	no data
+
+[vehicle_acceleration] selected sensor: 6946850, rate: 1619.4 Hz, estimated bias: [-0.1438 -0.0364 -0.0252]
+ACC 6946850 EN: 1, offset: [0.000 0.000 0.000], scale: [1.000 1.000 1.000], Internal
+
+[vehicle_angular_velocity] selected sensor: 6684706, rate: 1997.8 Hz FIFO, estimated bias: [0.00001 0.00160 -0.00087]
+GYRO 6684706 EN: 1, offset: [0.000 0.001 0.003], Internal
+vehicle_angular_velocity: gyro filter: 931222 events, 9641108us elapsed, 10.35us avg, min 7us max 172us 0.912us rms
+vehicle_angular_velocity: gyro filter reset: 2 events
+vehicle_angular_velocity: gyro selection changed: 2 events
+
+[vehicle_gps_position] selected GPS: 0
+
+
+[vehicle_imu] 0 - Accel: 6946826, interval: 619.4 us (SD 0.8 us), Gyro: 6684682, interval: 500.4 us (SD 30.3 us)
+vehicle_imu: accel data gap: 1 events
+vehicle_imu: gyro data gap: 1 events
+ACC 6946826 EN: 1, offset: [0.000 0.000 0.000], scale: [1.000 1.000 1.000], Internal
+GYRO 6684682 EN: 1, offset: [0.001 0.001 0.002], Internal
+
+[vehicle_imu] 1 - Accel: 6946850, interval: 622.3 us (SD 0.8 us), Gyro: 6684706, interval: 500.7 us (SD 30.5 us)
+vehicle_imu: accel data gap: 1 events
+vehicle_imu: gyro data gap: 1 events
+ACC 6946850 EN: 1, offset: [0.000 0.000 0.000], scale: [1.000 1.000 1.000], Internal
+GYRO 6684706 EN: 1, offset: [0.000 0.001 0.003], Internal
+nsh> [K
+### ekf2 status
+ekf2 status
+INFO  [ekf2] available instances: 2
+INFO  [ekf2] 0: ACC: 6946826, GYRO: 6684682, MAG: 0, healthy, test ratio: 1.0000000 (0.00000) 
+INFO  [ekf2] 1: ACC: 6946850, GYRO: 6684706, MAG: 0, healthy, test ratio: 1.0000000 (0.00000) *
+
+ekf2:0 EKF dt: 0.0116s, attitude: 1, local position: 0, global position: 0
+ekf2: EKF update: 39823 events, 16941679us elapsed, 425.42us avg, min 93us max 969us 92.658us rms
+ekf2: IMU message missed: 1 events
+
+ekf2:1 EKF dt: 0.0116s, attitude: 1, local position: 0, global position: 0
+ekf2: EKF update: 40044 events, 17936722us elapsed, 447.93us avg, min 94us max 1509us 129.637us rms
+ekf2: IMU message missed: 0 events
+nsh> [K
+### uorb top -1
+uorb top -1
+[2J
+
+### ps
+[Kupdate: 1s, topics: 147, total publications: 29054, 2781.5 kB/s
+[KTOPIC NAME                          INST #SUB RATE #Q SIZE
+[Kactuator_armed                         0   11    2  1   16 
+[Kactuator_motors                        0    1 1998  1   72 
+[Kactuator_outputs                       0    3  250  1   80 
+[Kadc_report                             0    2  100  1   96 
+[Kbattery_status                         0    7  100  1  168 
+[Kconfig_overrides                       0    1    2  4   16 
+[Kcontrol_allocator_status               0    3  191  1   56 
+[Kcpuload                                0    5    2  1   16 
+[Kestimator_aid_src_baro_hgt             0    1   15  1   64 
+[Kestimator_aid_src_baro_hgt             1    1   15  1   64 
+[Kestimator_aid_src_fake_pos             0    1    5  1   96 
+[Kestimator_aid_src_gravity              0    1   85  1  120 
+[Kestimator_aid_src_gravity              1    1   85  1  120 
+[Kestimator_attitude                     0    1  171  1   56 
+[Kestimator_attitude                     1    2  171  1   56 
+[Kestimator_event_flags                  0    1    1  1   40 
+[Kestimator_event_flags                  1    1    1  1   40 
+[Kestimator_innovation_test_ratios       0    1   85  1  144 
+[Kestimator_innovation_test_ratios       1    1   85  1  144 
+[Kestimator_innovation_variances         0    1   85  1  144 
+[Kestimator_innovation_variances         1    1   85  1  144 
+[Kestimator_innovations                  0    1   85  1  144 
+[Kestimator_innovations                  1    1   85  1  144 
+[Kestimator_local_position               0    1   85  1  192 
+[Kestimator_local_position               1    2   85  1  192 
+[Kestimator_odometry                     0    1   85  1  112 
+[Kestimator_odometry                     1    2   85  1  112 
+[Kestimator_selector_status              0    7    1  1  160 
+[Kestimator_sensor_bias                  0    3    1  1  120 
+[Kestimator_sensor_bias                  1    7    1  1  120 
+[Kestimator_states                       0    1   85  1  216 
+[Kestimator_states                       1    1   85  1  216 
+[Kestimator_status                       0    6   85  1  136 
+[Kestimator_status                       1    9   85  1  136 
+[Kestimator_status_flags                 0    2    1  1   96 
+[Kestimator_status_flags                 1    2    1  1   96 
+[Kfailsafe_flags                         0    2    2  1   88 
+[Kfailure_detector_status                0    2    2  1   24 
+[Knavigator_status                       0    2    2  1   16 
+[Kposition_setpoint_triplet              0    4   20  1  248 
+[Krate_ctrl_status                       0    1 1997  1   24 
+[Ksensor_accel                           0    5 1614  8   48 
+[Ksensor_accel                           1    6 1607  8   48 
+[Ksensor_baro                            0    5   31  4   32 
+[Ksensor_combined                        0    3  171  1   48 
+[Ksensor_gyro                            0    7 1998  8   48 
+[Ksensor_gyro                            1    5 1997  8   48 
+[Ksensor_gyro_fifo                       1    2 1997  4  224 
+[Ksensors_status_imu                     0    3  171  1   96 
+[Ksystem_power                           0    3  100  1   48 
+[Ktelemetry_status                       0    2    2  1   88 
+[Ktelemetry_status                       1    1    1  1   88 
+[Ktrajectory_setpoint                    0    3   50  1   64 
+[Kvehicle_acceleration                   0    2  200  1   32 
+[Kvehicle_air_data                       0   10   15  1   40 
+[Kvehicle_angular_velocity               0   10 1997  1   40 
+[Kvehicle_attitude                       0   11  171  1   56 
+[Kvehicle_attitude_setpoint              0    4   85  1   48 
+[Kvehicle_constraints                    0    2   50  1   24 
+[Kvehicle_control_mode                   0   17    2  1   24 
+[Kvehicle_imu                            0    4  171  1   64 
+[Kvehicle_imu                            1    4  171  1   64 
+[Kvehicle_imu_status                     0    4    9  1  136 
+[Kvehicle_imu_status                     1    7   10  1  136 
+[Kvehicle_land_detected                  0   17    1  1   24 
+[Kvehicle_local_position                 0   29   85  1  192 
+[Kvehicle_local_position_setpoint        0    6   85  1   64 
+[Kvehicle_odometry                       0    1   85  1  112 
+[Kvehicle_rates_setpoint                 0    4  171  1   40 
+[Kvehicle_status                         0   39    2  1   80 
+[Kvehicle_thrust_setpoint                0    6 1997  1   32 
+[Kvehicle_torque_setpoint                0    3 1997  1   32 
+nsh> [Kps
+  PID GROUP PRI POLICY   TYPE    NPX STATE    EVENT     SIGMASK   STACK   USED  FILLED COMMAND
+    0     0   0 FIFO     Kthread N-- Ready              00000000 000726 000412  56.7%  Idle Task
+    1     1 249 FIFO     Kthread --- Waiting  Semaphore 00000000 001224 000292  23.8%  hpwork 0x24000a60
+    2     2  50 FIFO     Kthread --- Waiting  Semaphore 00000000 001576 000292  18.5%  lpwork 0x24000a74
+    3     3 100 FIFO     Task    --- Waiting  Semaphore 00000000 003144 002164  68.8%  nsh_main
+    4     4 255 FIFO     Task    --- Waiting  Semaphore 00000000 001232 000588  47.7%  wq:manager
+    5     4 205 FIFO     pthread --- Waiting  Semaphore 00000000 003472 001356  39.0%  wq:lp_default 0x81bb82c
+  390   390  90 FIFO     Task    --- Waiting  Semaphore 00000000 001376 000884  64.2%  dataman
+  615     4 241 FIFO     pthread --- Waiting  Semaphore 00000000 005976 003628  60.7%  wq:INS0 0x81c5690
+  424     4 253 FIFO     pthread --- Waiting  Semaphore 00000000 002368 001468  61.9%  wq:SPI1 0x81c56b8
+  617     4 240 FIFO     pthread --- Waiting  Semaphore 00000000 005976 003628  60.7%  wq:INS1 0x81c5698
+  427     4 250 FIFO     pthread --- Waiting  Semaphore 00000000 002368 001328  56.0%  wq:SPI4 0x81c56d0
+  524     4 246 FIFO     pthread --- Waiting  Semaphore 00000000 002312 000792  34.2%  wq:I2C1 0x81c5670
+  973     4 230 FIFO     pthread --- Waiting  Semaphore 00000000 001704 000812  47.6%  wq:ttyS4 0x81c5708
+  366     4 237 FIFO     pthread --- Waiting  Semaphore 00000000 002776 001116  40.2%  wq:hp_default 0x8168ca8
+  912   912 100 FIFO     Task    --- Waiting  Signal    00000000 002704 001916  70.8%  mavlink_if0 mavlink start -d /dev/ttyS1 -b p:SER_TEL1_BAUD -m p:MAV_0_MODE -r p:MAV_0_RATE -f -s -x
+  913   912 175 FIFO     pthread --- Waiting  Semaphore 00000000 004720 001228  26.0%  mavlink_rcv_if0 0x2001cc88
+ 1139  1139 100 FIFO     Task    --- Running            00000000 002000 001492  74.6%  mavlink_shell
+  661   661 140 FIFO     Task    --- Waiting  Signal    00000000 003192 001540  48.2%  commander start
+ 1078  1078 100 FIFO     Task    --- Waiting  Signal    00000000 002792 001964  70.3%  mavlink_if1 mavlink start -d /dev/ttyACM0 -m 2
+  983   983 105 FIFO     Task    --- Waiting  Semaphore 00000000 002144 001640  76.4%  navigator start
+ 1080  1078 175 FIFO     pthread --- Waiting  Semaphore 00000000 004720 001604  33.9%  mavlink_rcv_if1 0x300100c8
+  793   793 205 FIFO     Task    --- Waiting  Semaphore 00000000 001936 001220  63.0%  gps start -d /dev/ttyS0 -b p:SER_GPS1_BAUD
+ 1051  1051 230 FIFO     Task    --- Waiting  Semaphore 00000000 003616 003060  84.6%! logger start -b 64 -t
+  605     4 242 FIFO     pthread --- Waiting  Semaphore 00000000 002216 001252  56.4%  wq:nav_and_controllers 0x817e34c
+ 1054  1051  60 FIFO     pthread --- Waiting  Semaphore 00000000 001144 000388  33.9%  log_writer_file 0x30004080
+  607     4 255 FIFO     pthread --- Waiting  Semaphore 00000000 003120 002340  75.0%  wq:rate_ctrl 0x81b0770
+nsh> [K

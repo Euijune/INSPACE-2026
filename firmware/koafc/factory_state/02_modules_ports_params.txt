@@ -1,0 +1,1247 @@
+# heartbeat sys=1 comp=0 autopilot=12 type=2 base_mode=29
+### help
+help
+help usage:  help [-v] [<cmd>]
+
+  .        cd       echo     free     mkfatfs  pwd      source   unset    
+  [        cp       exec     help     mount    rm       test     usleep   
+  ?        date     exit     kill     mv       rmdir    time     
+  break    df       export   ls       printf   set      true     
+  cat      dmesg    false    mkdir    ps       sleep    umount   
+
+Builtin Apps:
+  nsh                           camera_feedback               
+  spa06                         commander                     
+  batt_smbus                    control_allocator             
+  board_adc                     dataman                       
+  bst                           ekf2                          
+  camera_capture                esc_battery                   
+  camera_trigger                send_event                    
+  cdcacm_autostart              fake_gps                      
+  cm8jl65                       flight_mode_manager           
+  ms4525do                      fw_att_control                
+  ms5525dso                     fw_rate_control               
+  sdp3x                         gyro_calibration              
+  lightware_laser_i2c           gyro_fft                      
+  lightware_laser_serial        land_detector                 
+  teraranger                    landing_target_estimator      
+  tf02pro                       load_mon                      
+  ulanding_radar                local_position_estimator      
+  vl53l0x                       logger                        
+  vl53l1x                       mag_bias_estimator            
+  dshot                         manual_control                
+  frsky_telemetry               mavlink                       
+  gimbal                        mc_att_control                
+  gps                           mc_hover_thrust_estimator     
+  hmc5883                       mc_pos_control                
+  hott_sensors                  mc_rate_control               
+  hott_telemetry                navigator                     
+  bmi088                        rc_update                     
+  irlock                        sensors                       
+  ll40ls                        temperature_compensation      
+  ak09916                       uxrce_dds_client              
+  ak8963                        vtol_att_control              
+  bmm150                        actuator_test                 
+  ist8308                       bl_update                     
+  ist8310                       dmesg                         
+  lis3mdl                       dumpfile                      
+  lsm303agr                     gpio                          
+  mmc5983ma                     hardfault_log                 
+  qmc5883l                      i2cdetect                     
+  iis2mdc                       led_control                   
+  paa3905                       mft                           
+  paw3902                       mtd                           
+  pmw3901                       nshterm                       
+  msp_osd                       param                         
+  pwm_out                       perf                          
+  px4flow                       reboot                        
+  rc_input                      sd_bench                      
+  rgbled                        sd_stress                     
+  rgbled_is31fl3195             system_time                   
+  rgbled_lp5562                 top                           
+  rgbled_ncp5623c               listener                      
+  rm3100                        tune_control                  
+  tfmini                        uorb                          
+  thoneflow                     usb_connected                 
+  tone_alarm                    ver                           
+  fw_autotune_attitude_control  work_queue                    
+  mc_autotune_attitude_control  sercon                        
+  attitude_estimator_q          serdis                        
+  battery_status                sh                            
+nsh> [K
+### ls /etc/init.d
+ls /etc/init.d
+/etc/init.d:
+ .
+ ..
+ rc.autostart
+ rc.balloon_defaults
+ rc.board_defaults
+ rc.fw_defaults
+ rc.vehicle_setup
+ rc.autostart.post
+ rc.vtol_apps
+ rc.logging
+ rc.thermal_cal
+ rc.autostart_ext
+ rc.board_arch_defaults
+ rcS
+ rc.board_sensors
+ airframes/
+ rc.serial_port
+ rc.heli_defaults
+ rc.mc_defaults
+ rc.vtol_defaults
+ rc.board_extras
+ rc.serial
+ rc.sysinit
+ rc.balloon_apps
+ rc.mc_apps
+ rc.sensors
+ rc.fw_apps
+ rc.filepaths
+ extras/
+nsh> [K
+### ls /fs/microsd
+ls /fs/microsd
+/fs/microsd:
+ param_import_fail.txt
+ dataman
+ parameters_backup.bson
+ log/
+nsh> [K
+### ver hwtypecmp
+ver hwtypecmp
+ERROR [ver] Not enough arguments, try 'ver hwtypecmp {V2|V2M|V30|V31}'
+nsh> [K
+### board_adc
+board_adc
+Usage: adc <command> [arguments...]
+ Commands:
+
+   start
+
+   test
+     [-n]        Do not publish ADC report, only system power
+
+   stop
+
+   status        print status info
+nsh> [K
+### param show MAV_*
+param show MAV_*
+Symbols: x = used, + = saved, * = unsaved
+x   MAV_0_CONFIG [490,879] : 101
+x   MAV_0_FLOW_CTRL [491,880] : 2
+x   MAV_0_FORWARD [492,881] : 1
+x   MAV_0_MODE [493,883] : 0
+x   MAV_0_RADIO_CTL [494,884] : 1
+x   MAV_0_RATE [495,885] : 1200
+x   MAV_1_CONFIG [496,886] : 0
+x   MAV_2_CONFIG [497,893] : 0
+x   MAV_COMP_ID [498,900] : 1
+x   MAV_FWDEXTSP [499,901] : 1
+x   MAV_HASH_CHK_EN [500,902] : 1
+x   MAV_HB_FORW_EN [501,903] : 1
+x   MAV_PROTO_VER [502,904] : 0
+x   MAV_RADIO_TOUT [503,905] : 5
+x   MAV_SIK_RADIO_ID [504,906] : 0
+x   MAV_SYS_ID [505,907] : 1
+x   MAV_TYPE [506,908] : 2
+x   MAV_USEHILGPS [507,909] : 0
+
+ 934/1688 parameters used.
+nsh> [K
+### param show SER_*
+param show SER_*
+Symbols: x = used, + = saved, * = unsaved
+x   SER_GPS1_BAUD [892,1354] : 0
+x   SER_TEL1_BAUD [893,1357] : 57600
+
+ 934/1688 parameters used.
+nsh> [K
+### param show *_CONFIG
+param show *_CONFIG
+Symbols: x = used, + = saved, * = unsaved
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+WARN  [param] * symbol only allowed at end of search string
+
+ 934/1688 parameters used.
+nsh> [K
+### param show EKF2_*
+param show EKF2_*
+Symbols: x = used, + = saved, * = unsaved
+x   EKF2_ABIAS_INIT [277,542] : 0.2000
+x   EKF2_ABL_ACCLIM [278,543] : 25.0000
+x   EKF2_ABL_GYRLIM [279,544] : 3.0000
+x   EKF2_ABL_LIM [280,545] : 0.4000
+x   EKF2_ABL_TAU [281,546] : 0.5000
+x   EKF2_ACC_B_NOISE [282,547] : 0.0030
+x   EKF2_ACC_NOISE [283,548] : 0.3500
+x   EKF2_AGP_CTRL [284,549] : 0
+x   EKF2_AGP_DELAY [285,550] : 0.0000
+x   EKF2_AGP_GATE [286,551] : 3.0000
+x   EKF2_AGP_NOISE [287,552] : 0.9000
+x   EKF2_ANGERR_INIT [288,553] : 0.1000
+x   EKF2_ARSP_THR [289,554] : 0.0000
+x   EKF2_ASPD_MAX [290,555] : 20.0000
+x   EKF2_ASP_DELAY [291,556] : 100.0000
+x   EKF2_AVEL_DELAY [292,557] : 5.0000
+x   EKF2_BARO_CTRL [293,558] : 1
+x   EKF2_BARO_DELAY [294,559] : 0.0000
+x   EKF2_BARO_GATE [295,560] : 5.0000
+x   EKF2_BARO_NOISE [296,561] : 3.5000
+x   EKF2_BCOEF_X [297,562] : 100.0000
+x   EKF2_BCOEF_Y [298,563] : 100.0000
+x   EKF2_BETA_GATE [299,564] : 5.0000
+x   EKF2_BETA_NOISE [300,565] : 0.3000
+x   EKF2_DECL_TYPE [301,566] : 3
+x   EKF2_DELAY_MAX [302,567] : 200.0000
+x   EKF2_DRAG_CTRL [303,568] : 0
+x   EKF2_DRAG_NOISE [304,569] : 2.5000
+x   EKF2_EAS_NOISE [305,570] : 1.4000
+x   EKF2_EN [306,571] : 1
+x   EKF2_EVA_NOISE [307,572] : 0.1000
+x   EKF2_EVP_GATE [308,573] : 5.0000
+x   EKF2_EVP_NOISE [309,574] : 0.1000
+x   EKF2_EVV_GATE [310,575] : 3.0000
+x   EKF2_EVV_NOISE [311,576] : 0.1000
+x   EKF2_EV_CTRL [312,577] : 0
+x   EKF2_EV_DELAY [313,578] : 0.0000
+x   EKF2_EV_NOISE_MD [314,579] : 0
+x   EKF2_EV_POS_X [315,580] : 0.0000
+x   EKF2_EV_POS_Y [316,581] : 0.0000
+x   EKF2_EV_POS_Z [317,582] : 0.0000
+x   EKF2_EV_QMIN [318,583] : 0
+x   EKF2_FUSE_BETA [319,584] : 0
+x   EKF2_GBIAS_INIT [320,585] : 0.1000
+x   EKF2_GND_EFF_DZ [321,586] : 4.0000
+x   EKF2_GND_MAX_HGT [322,587] : 0.5000
+x   EKF2_GPS_CHECK [323,588] : 1023
+x   EKF2_GPS_CTRL [324,589] : 7
+x   EKF2_GPS_DELAY [325,590] : 110.0000
+x   EKF2_GPS_POS_X [326,591] : 0.0000
+x   EKF2_GPS_POS_Y [327,592] : 0.0000
+x   EKF2_GPS_POS_Z [328,593] : 0.0000
+x   EKF2_GPS_P_GATE [329,594] : 5.0000
+x   EKF2_GPS_P_NOISE [330,595] : 0.5000
+x   EKF2_GPS_V_GATE [331,596] : 5.0000
+x   EKF2_GPS_V_NOISE [332,597] : 0.3000
+x   EKF2_GPS_YAW_OFF [333,598] : 0.0000
+x   EKF2_GRAV_NOISE [334,599] : 1.0000
+x   EKF2_GSF_TAS [335,600] : 15.0000
+x   EKF2_GYR_B_LIM [336,601] : 0.1500
+x   EKF2_GYR_B_NOISE [337,602] : 0.0010
+x   EKF2_GYR_NOISE [338,603] : 0.0150
+x   EKF2_HDG_GATE [339,604] : 2.6000
+x   EKF2_HEAD_NOISE [340,605] : 0.3000
+x   EKF2_HGT_REF [341,606] : 1
+x   EKF2_IMU_CTRL [342,607] : 7
+x   EKF2_IMU_POS_X [343,608] : 0.0000
+x   EKF2_IMU_POS_Y [344,609] : 0.0000
+x   EKF2_IMU_POS_Z [345,610] : 0.0000
+x   EKF2_LOG_VERBOSE [346,611] : 1
+x   EKF2_MAG_ACCLIM [347,612] : 0.5000
+x   EKF2_MAG_B_NOISE [348,613] : 0.0001
+x   EKF2_MAG_CHECK [349,614] : 1
+x   EKF2_MAG_CHK_INC [350,615] : 20.0000
+x   EKF2_MAG_CHK_STR [351,616] : 0.2000
+x   EKF2_MAG_DECL [352,617] : 0.0000
+x   EKF2_MAG_DELAY [353,618] : 0.0000
+x   EKF2_MAG_E_NOISE [354,619] : 0.0010
+x   EKF2_MAG_GATE [355,620] : 3.0000
+x   EKF2_MAG_NOISE [356,621] : 0.0500
+x   EKF2_MAG_TYPE [357,622] : 0
+x   EKF2_MCOEF [358,623] : 0.1500
+x   EKF2_MIN_RNG [359,624] : 0.1000
+x   EKF2_MULTI_IMU [360,625] : 3
+x   EKF2_NOAID_NOISE [361,627] : 10.0000
+x   EKF2_NOAID_TOUT [362,628] : 5000000
+x   EKF2_OF_CTRL [363,629] : 1
+x   EKF2_OF_DELAY [364,630] : 20.0000
+x   EKF2_OF_GATE [365,631] : 3.0000
+x   EKF2_OF_GYR_SRC [366,632] : 0
+x   EKF2_OF_N_MAX [367,633] : 0.5000
+x   EKF2_OF_N_MIN [368,634] : 0.1500
+x   EKF2_OF_POS_X [369,635] : 0.0000
+x   EKF2_OF_POS_Y [370,636] : 0.0000
+x   EKF2_OF_POS_Z [371,637] : 0.0000
+x   EKF2_OF_QMIN [372,638] : 1
+x   EKF2_OF_QMIN_GND [373,639] : 0
+x   EKF2_PCOEF_XN [374,640] : 0.0000
+x   EKF2_PCOEF_XP [375,641] : 0.0000
+x   EKF2_PCOEF_YN [376,642] : 0.0000
+x   EKF2_PCOEF_YP [377,643] : 0.0000
+x   EKF2_PCOEF_Z [378,644] : 0.0000
+x   EKF2_PREDICT_US [379,645] : 10000
+x   EKF2_REQ_EPH [380,646] : 3.0000
+x   EKF2_REQ_EPV [381,647] : 5.0000
+x   EKF2_REQ_GPS_H [382,648] : 10.0000
+x   EKF2_REQ_HDRIFT [383,649] : 0.1000
+x   EKF2_REQ_NSATS [384,650] : 6
+x   EKF2_REQ_PDOP [385,651] : 2.5000
+x   EKF2_REQ_SACC [386,652] : 0.5000
+x   EKF2_REQ_VDRIFT [387,653] : 0.2000
+x   EKF2_RNG_A_HMAX [388,654] : 5.0000
+x   EKF2_RNG_A_IGATE [389,655] : 1.0000
+x   EKF2_RNG_A_VMAX [390,656] : 1.0000
+x   EKF2_RNG_CTRL [391,657] : 1
+x   EKF2_RNG_DELAY [392,658] : 5.0000
+x   EKF2_RNG_FOG [393,659] : 1.0000
+x   EKF2_RNG_GATE [394,660] : 5.0000
+x   EKF2_RNG_K_GATE [395,661] : 1.0000
+x   EKF2_RNG_NOISE [396,662] : 0.1000
+x   EKF2_RNG_PITCH [397,663] : 0.0000
+x   EKF2_RNG_POS_X [398,664] : 0.0000
+x   EKF2_RNG_POS_Y [399,665] : 0.0000
+x   EKF2_RNG_POS_Z [400,666] : 0.0000
+x   EKF2_RNG_QLTY_T [401,667] : 1.0000
+x   EKF2_RNG_SFE [402,668] : 0.0500
+x   EKF2_SEL_ERR_RED [403,669] : 0.2000
+x   EKF2_SEL_IMU_ACC [404,670] : 1.0000
+x   EKF2_SEL_IMU_ANG [405,671] : 15.0000
+x   EKF2_SEL_IMU_RAT [406,672] : 7.0000
+x   EKF2_SEL_IMU_VEL [407,673] : 2.0000
+x   EKF2_SYNT_MAG_Z [408,674] : 0
+x   EKF2_TAS_GATE [409,675] : 5.0000
+x   EKF2_TAU_POS [410,676] : 0.2500
+x   EKF2_TAU_VEL [411,677] : 0.2500
+x   EKF2_TERR_GRAD [412,678] : 0.5000
+x   EKF2_TERR_NOISE [413,679] : 5.0000
+x   EKF2_VEL_LIM [414,680] : 100.0000
+x   EKF2_WIND_NSD [415,681] : 0.0500
+
+ 934/1688 parameters used.
+nsh> [K
