@@ -1,0 +1,69 @@
+{
+  "device": "/dev/serial/by-id/usb-Koadrone_KoaFC_0-if00",
+  "autopilot": 12,
+  "seconds": 60.0,
+  "requested_imu_hz": 200.0,
+  "imu": {
+    "samples": 10152,
+    "span_s": 59.847441,
+    "rate_hz": 169.6146039059548,
+    "dt_us_mean": 5895.718746921486,
+    "dt_us_std": 867.2526502103376,
+    "dt_us_max": 18076,
+    "gaps_over_1_5x": 111,
+    "missing_estimate": 141,
+    "duplicates": 0
+  },
+  "imu_without_timesync": 2,
+  "timesync": {
+    "answered": 595,
+    "accepted": 594,
+    "rejected_high_rtt": 1,
+    "offset_us": -103521953553.25375,
+    "clock_rate_ppm": -17.06817790004464,
+    "fit_residual_rms_us": 117.35973277792216,
+    "rtt_us_median": 318.0,
+    "rtt_us_max": 11159.0
+  },
+  "fc_timesync_requests_answered": 594,
+  "messages": {
+    "ALTITUDE": 594,
+    "ATTITUDE": 5933,
+    "ATTITUDE_QUATERNION": 2967,
+    "ATTITUDE_TARGET": 594,
+    "BATTERY_STATUS": 30,
+    "COMMAND_ACK": 2,
+    "ESTIMATOR_STATUS": 60,
+    "EXTENDED_SYS_STATE": 297,
+    "HEARTBEAT": 60,
+    "HIGHRES_IMU": 10154,
+    "LOCAL_POSITION_NED": 1781,
+    "MISSION_CURRENT": 60,
+    "ODOMETRY": 1781,
+    "OPEN_DRONE_ID_LOCATION": 60,
+    "PING": 60,
+    "POSITION_TARGET_LOCAL_NED": 594,
+    "SCALED_PRESSURE": 60,
+    "SERVO_OUTPUT_RAW": 594,
+    "SYS_STATUS": 297,
+    "TIMESYNC": 1189,
+    "UNKNOWN_380": 31,
+    "UNKNOWN_411": 19,
+    "UNKNOWN_436": 30,
+    "UNKNOWN_8": 60,
+    "VFR_HUD": 594,
+    "VIBRATION": 30
+  },
+  "imu_arrival_delay_ms": {
+    "median": 3.1742622985839843,
+    "p95": 5.318912612915039,
+    "max": 8.970357040405274
+  },
+  "baro": {
+    "samples": 931,
+    "rate_hz": 15.516666666666667,
+    "pressure_pa": 101967.1796875,
+    "pressure_alt_m": -53.327293395996094,
+    "temperature_c": 44.973060607910156
+  }
+}

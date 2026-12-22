@@ -1,0 +1,147 @@
+{
+  "device": "/dev/serial/by-id/usb-Koadrone_KoaFC_0-if00",
+  "autopilot": 12,
+  "seconds": 120.0,
+  "requested_imu_hz": 250.0,
+  "imu": {
+    "samples": 20339,
+    "span_s": 119.834689,
+    "rate_hz": 169.71713424315726,
+    "dt_us_mean": 5892.156996754843,
+    "dt_us_std": 1715.2378369299818,
+    "dt_us_max": 83174,
+    "gaps_over_1_5x": 12123,
+    "missing_estimate": 7240,
+    "duplicates": 0
+  },
+  "imu_without_timesync": 46,
+  "timesync": {
+    "answered": 1189,
+    "accepted": 1188,
+    "rejected_high_rtt": 1,
+    "offset_us": -103521952861.18309,
+    "clock_rate_ppm": -59.96771078122183,
+    "fit_residual_rms_us": 205.8288112700172,
+    "rtt_us_median": 695.0,
+    "rtt_us_max": 14267.0
+  },
+  "fc_timesync_requests_answered": 1202,
+  "messages": {
+    "ALTITUDE": 1201,
+    "ATTITUDE": 12002,
+    "ATTITUDE_QUATERNION": 6000,
+    "ATTITUDE_TARGET": 1201,
+    "BATTERY_STATUS": 60,
+    "COMMAND_ACK": 2,
+    "ESTIMATOR_STATUS": 120,
+    "EXTENDED_SYS_STATE": 602,
+    "HEARTBEAT": 120,
+    "HIGHRES_IMU": 20385,
+    "LOCAL_POSITION_NED": 3601,
+    "MISSION_CURRENT": 120,
+    "ODOMETRY": 3574,
+    "OPEN_DRONE_ID_LOCATION": 120,
+    "PING": 121,
+    "POSITION_TARGET_LOCAL_NED": 1201,
+    "SCALED_PRESSURE": 120,
+    "SERVO_OUTPUT_RAW": 1201,
+    "SYS_STATUS": 602,
+    "TIMESYNC": 2391,
+    "UNKNOWN_380": 60,
+    "UNKNOWN_411": 39,
+    "UNKNOWN_436": 60,
+    "UNKNOWN_8": 120,
+    "VFR_HUD": 1201,
+    "VIBRATION": 60
+  },
+  "imu_arrival_delay_ms": {
+    "median": 3.046066604614258,
+    "p95": 5.238161178588867,
+    "max": 9.716976898193359
+  },
+  "baro": {
+    "samples": 1861,
+    "rate_hz": 15.508333333333333,
+    "pressure_pa": 101966.953125,
+    "pressure_alt_m": -53.311439514160156,
+    "temperature_c": 44.89064407348633
+  },
+  "odometry_sent": 1188,
+  "px4_vehicle_visual_odometry": {
+    "timestamp": 1642588870.0,
+    "timestamp_sample": 1642538519.0,
+    "position": [
+      8.3095,
+      -18.19209,
+      -80.0
+    ],
+    "q": [
+      0.84127,
+      0.0,
+      0.0,
+      -0.54061
+    ],
+    "velocity": [
+      3.63842,
+      1.6619,
+      0.0
+    ],
+    "position_variance": [
+      0.25,
+      0.25,
+      1.0
+    ],
+    "orientation_variance": [
+      0.001,
+      0.001,
+      0.01
+    ],
+    "velocity_variance": [
+      0.04,
+      0.04,
+      0.09
+    ],
+    "pose_frame": 1.0,
+    "velocity_frame": 1.0,
+    "reset_counter": 0.0,
+    "quality": 100.0
+  },
+  "px4_timesync_status": {
+    "timestamp": 1644056675.0,
+    "observed_offset": -103521952697.0,
+    "estimated_offset": -103521952637.0,
+    "round_trip_time": 409.0
+  },
+  "odometry_check": {
+    "matched_position": [
+      8.309501779540096,
+      -18.192091143566206,
+      -80.0
+    ],
+    "px4_position": [
+      8.3095,
+      -18.19209,
+      -80.0
+    ],
+    "px4_timestamp_sample_minus_expected_capture_ms": 0.24318309020996093,
+    "px4_timestamp_minus_timestamp_sample_ms": 50.351,
+    "variances_px4": {
+      "position": [
+        0.25,
+        0.25,
+        1.0
+      ],
+      "orientation": [
+        0.001,
+        0.001,
+        0.01
+      ],
+      "velocity": [
+        0.04,
+        0.04,
+        0.09
+      ]
+    },
+    "px4_offset_minus_ours_us": 224.18309020996094
+  }
+}
