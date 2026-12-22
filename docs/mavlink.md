@@ -61,5 +61,4 @@ Measured on PX4 SITL 1.17.0 + SIH (2026-12-22):
 | `sim/launch/launch_route.py`, `configs/sim/px4.json` (`xrce_agent_port`), `scripts/build_sim.sh` (`--with-agent`, px4_msgs), `sim/launch/env.sh` (`PX4_MSGS_PREFIX`), `sim/ros2_ws/.../topics.py` (`PX4_VISUAL_ODOMETRY`), smoke and campaign scripts (`XRCE_AGENT`) | start the agent, build px4_msgs | remove; PX4's `uxrce_dds_client` can stay unused |
 | One serial port on the vehicle | — | the supervisor and the estimator share the one TELEM2 link: run both in one process on the Xavier, or route the link (e.g. mavlink-router) |
 
-Open: the board's Python 3.6 environment has no `pymavlink` yet (install a Python 3.6 compatible release into
-`/data/regain_runtime/env36`).
+Board: `pymavlink` 2.4.43 (with `future` 1.0.0 and `lxml` 5.2.0) is installed in `/data/regain_runtime/env36`; import it with `scripts/board/env.sh` sourced (`OPENBLAS_CORETYPE=ARMV8`).
