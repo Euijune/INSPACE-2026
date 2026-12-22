@@ -12,7 +12,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 flight=0
 [[ "${1:-}" == --flight ]] && { flight=1; shift; }
-data=${REGAIN_DATA:-$HOME/regain_dataset}
+data=${REGAIN_DATA:-/data/regain_dataset}
 runs=${REGAIN_RUNS:-$HOME/regain_runs}
 record=${1:-$data/geovins/flights/reprojection/KHU_R3-1-1}
 python=${REGAIN_PYTHON:-python3}

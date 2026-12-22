@@ -10,7 +10,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
 board=${REGAIN_BOARD:-xavier}
 root=${REGAIN_BOARD_ROOT:-'~/REGAIN'}
-data=${REGAIN_DATA:-$HOME/regain_dataset}
+data=${REGAIN_DATA:-/data/regain_dataset}
 ssh_options=(-o BatchMode=yes -o ConnectTimeout=10)
 ssh "${ssh_options[@]}" "$board" "mkdir -p $root/drivers/closedloop $root/build/data/geovins/tiles"
 rsync -a --exclude __pycache__ --exclude '*.pyc' -e "ssh ${ssh_options[*]}" \
