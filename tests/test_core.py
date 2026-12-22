@@ -98,3 +98,17 @@ if __name__ == '__main__':
             function()
             print('ok', name)
     json.dumps({})
+
+
+def test_external_vision_height_reference():
+    """North/east stay launch-relative; down is launch-relative or minus the altitude above mean sea level."""
+    from regain.filter.estimator import external_vision
+    state = dict(stamp_us=1000, covariance=np.eye(15) * 0.01, quaternion_jpl=np.array([0., 0., 0., 1.]),
+                 position_enu=np.array([12., 5., 101.5]), velocity_enu=np.array([1., 2., 0.5]))
+    launch = [2., 1., 1.5]
+    local = external_vision(state, launch, 1000)
+    amsl = external_vision(state, launch, 1000, map_origin_altitude_m=64.5)
+    assert np.allclose(local['position'], [4., 10., -100.])
+    assert np.allclose(amsl['position'][:2], local['position'][:2])
+    assert math.isclose(amsl['position'][2], -(101.5 + 64.5))
+    assert amsl['position_variance'] == local['position_variance']

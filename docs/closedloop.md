@@ -15,7 +15,7 @@ A closed-loop flight puts the REGAIN estimator on the Jetson Xavier NX of the re
 | LAND_HANDOVER, LAND | Camera and estimates stop; PX4 lands on GNSS | The filter stops |
 | end (SIGINT from the launcher) | The relay ends the flight, waits for the board host, copies its outputs and checks for leftover board processes | The host closes its sessions and matcher process and writes its summary |
 
-Joint initialization may start and commit only during the hold, at most 90 s after the hold start; otherwise the supervisor aborts with `map_initialization_timeout` and lands on GNSS. The estimate sent to PX4 is the IMU state of the latest processed camera frame in NED from the launch point (the EKF2 origin), with the diagonal of the native covariance; an estimate older than 250 ms when it is ready is not sent. The health message is ready while the newest published estimate is at most 150 ms old.
+Joint initialization may start and commit only during the hold, at most 90 s after the hold start; otherwise the supervisor aborts with `map_initialization_timeout` and lands on GNSS. The estimate sent to PX4 is the IMU state of the latest processed camera frame in NED, with the diagonal of the native covariance. North and east are measured from the launch point (the EKF2 origin); down is minus the altitude above mean sea level (map up plus the map origin altitude, `map_origin_altitude_m` in the board flight settings), so the stock PX4 EKF2 keeps its altitude when external vision becomes its height reference; an estimate older than 250 ms when it is ready is not sent. The health message is ready while the newest published estimate is at most 150 ms old.
 
 ## Components
 

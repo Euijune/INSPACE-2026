@@ -67,6 +67,8 @@ def score(out):
     stamps = np.array([int(row['timestamp_sample_us']) for row in published], dtype=np.int64)
     ned = np.array([[float(row[key]) for key in ('north_m', 'east_m', 'down_m')] for row in published]).reshape(-1, 3)
     estimate = launch + np.c_[ned[:, 1], ned[:, 0], -ned[:, 2]] if len(ned) else np.empty((0, 3))
+    if len(ned) and flight.get('map_origin_altitude_m') is not None:
+        estimate[:, 2] = -ned[:, 2] - float(flight['map_origin_altitude_m'])  # EV down = -(map up + origin altitude)
     latency_ms = np.array([int(row['desktop_receive_us']) - int(row['timestamp_sample_us']) for row in published],
                           float) / 1e3
     truth_rows = _rows(scoring / 'ground_truth.csv')

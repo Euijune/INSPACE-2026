@@ -438,8 +438,15 @@ def _matrix_to_quat_wxyz(R):
     return q if q[0] >= 0 else -q
 
 
-def external_vision(state, launch_enu, now_us, reset_counter=0, variance_floor=1e-4, max_age_us=150000):
-    """PX4 external-vision message fields (NED position from the launch point, FRD attitude, variances)."""
+def external_vision(state, launch_enu, now_us, reset_counter=0, variance_floor=1e-4, max_age_us=150000,
+                    map_origin_altitude_m=None):
+    """PX4 external-vision message fields (NED position, FRD attitude, variances).
+
+    North and east are measured from the launch point (the EKF2 origin). Down is measured from the launch point
+    when ``map_origin_altitude_m`` is None; otherwise it is minus the altitude above mean sea level
+    (map up + altitude of the map origin), the height reference the stock PX4 EKF2 uses when external vision
+    becomes its height reference (``EKF2_HGT_REF`` = vision).
+    """
     from .session import roundoff_psd
     stamp = state['stamp_us']
     if stamp > now_us or now_us - stamp > max_age_us:
@@ -457,7 +464,10 @@ def external_vision(state, launch_enu, now_us, reset_counter=0, variance_floor=1
     C = roundoff_psd(J @ P @ J.T, 'EV position/body attitude/velocity')
     native = np.diag(C)
     sent = np.maximum(native, variance_floor)
-    return dict(timestamp_sample=stamp, position=(NED_FROM_ENU @ (state['position_enu'] - origin)).tolist(),
+    position = NED_FROM_ENU @ (state['position_enu'] - origin)
+    if map_origin_altitude_m is not None:
+        position[2] = -(float(state['position_enu'][2]) + float(map_origin_altitude_m))
+    return dict(timestamp_sample=stamp, position=position.tolist(),
                 q=q.tolist(), velocity=(NED_FROM_ENU @ state['velocity_enu']).tolist(),
                 position_variance=sent[:3].tolist(), orientation_variance=sent[3:6].tolist(),
                 velocity_variance=sent[6:].tolist(), native_covariance_ned_frd_9x9=C.tolist(),

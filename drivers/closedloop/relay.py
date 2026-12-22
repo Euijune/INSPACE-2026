@@ -141,6 +141,7 @@ def flight_settings(run_dir, method, tag, link_settings):
     return dict(tag=tag, method=method, operator=config.method_operator(method), route_key=flight.get('route_key'),
                 route_id=flight['route_id'], regain_route=route['name'], flight_height_m=float(flight['altitude_m']),
                 calibration=calibration, launch_position_map_m=list(environment['spawn_enu_m']),
+                map_origin_altitude_m=float(environment['origin'][2]),
                 launch_yaw_enu_rad=float(environment['initial_yaw_enu_rad']), image_codec=link.IMAGE_CODEC,
                 link=link_settings, mode=flight['mode'], truth_derived=False)
 

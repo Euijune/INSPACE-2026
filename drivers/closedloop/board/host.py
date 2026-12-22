@@ -268,6 +268,9 @@ class BoardFlight(object):
         if joint.binary is None and not os.access(str(paths.binary('joint_init')), os.X_OK):
             raise FileNotFoundError('joint_init not built: {}'.format(paths.binary('joint_init')))
         self.launch = [float(v) for v in flight['launch_position_map_m']]
+        # EV down is minus the altitude above mean sea level when the flight gives the map origin altitude
+        # (stock PX4 EKF2); otherwise it is measured from the launch point.
+        self.map_origin_altitude_m = flight.get('map_origin_altitude_m')
         settings = matcher_settings(flight, self.route, out, device)
         started = time.monotonic()
         self.matcher_process, self.matcher_conn, self.matcher_info = start_matcher(
@@ -444,7 +447,8 @@ class BoardFlight(object):
         now = self.clock()
         try:
             ev = external_vision(state, self.launch, now, reset_counter=core.reset_counter,
-                                 variance_floor=self.variance_floor, max_age_us=self.max_age_us)
+                                 variance_floor=self.variance_floor, max_age_us=self.max_age_us,
+                                 map_origin_altitude_m=self.map_origin_altitude_m)
         except ValueError as error:
             self.counts['ev_not_sent_age'] += 1
             self.record(dict(type='ev_not_sent', reason=str(error), stamp_us=identity[1], board_now_us=now))
