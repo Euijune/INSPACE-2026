@@ -2,7 +2,7 @@
 
 Layout of a recording directory::
 
-    release.json            {"accepted": true, "split": ..., "map_version": "v3", ...}
+    release.json            {"accepted": true, "split": ..., ...}
     input/
       bundle.json           route_id, camera, route_start_us, route_end_us, flight_height_m, launch pose
       calibration.json      fx, fy, cx, cy, width, height, T_cam_imu, imu_noise, gravity_m_s2
@@ -165,12 +165,10 @@ class Recording(object):
                 return candidate
         return None
 
-    def check(self, map_version=None):
+    def check(self):
         """Consistency of the release, the phases and the ROUTE interval."""
         if self.release and self.release.get('accepted') is not True:
             raise ValueError('Recording was not released')
-        if map_version is not None and self.bundle.get('map_version') != map_version:
-            raise ValueError('Recording map version {} differs from {}'.format(self.bundle.get('map_version'), map_version))
         seed = self.phases.seed
         if (seed.get('gnss_fused') is not True or seed.get('pre_route_source') != 'gnss'
                 or seed.get('source') != 'px4_ekf2_global_position' or seed.get('yaw_source') != 'px4_ekf2_heading'):
@@ -243,7 +241,7 @@ def recording_calibration(info, camera):
                 time_offset_cam_imu_s=camera['time_offset_cam_imu_s'], gravity_m_s2=camera['gravity_m_s2'])
 
 
-def export_bundle(runtime, sensors, input_dir, camera, map_version='v3'):
+def export_bundle(runtime, sensors, input_dir, camera):
     """Write the replay bundle of a recording flight into ``input_dir``.
 
     ``runtime``: the flight's run folder (``mission/`` from the simulator supervisor); ``sensors``: the
@@ -305,7 +303,7 @@ def export_bundle(runtime, sensors, input_dir, camera, map_version='v3'):
     hold_end = next(stamp for state, stamp in ((e['state'], e['receipt_sim_us']) for e in phase_rows)
                     if stamp > phase_us['ROUTE_AUX_WARMUP'] and state != HOLD_PHASE)
     bundle = dict(schema_version='regain-recording-1', route_name=flight.get('route_key'), route_id=flight['route_id'],
-                  camera='c270', camera_profile=flight.get('camera_profile'), map_version=map_version,
+                  camera='c270', camera_profile=flight.get('camera_profile'),
                   frame_format='mjpeg_jpeg_files', frames_root='.',
                   route_start_us=phase_us['ROUTE'], route_end_us=int(round(route_end_s * 1e6)),
                   route_started_sim_s=result.get('route_started_sim_s'),

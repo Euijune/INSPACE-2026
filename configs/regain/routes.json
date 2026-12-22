@@ -1,5 +1,4 @@
 {
-  "map_version": "v3",
   "defaults": {
     "feature_depth_m": 120.0,
     "flight_height_m": 100.0,
@@ -9,28 +8,28 @@
     "KHU_R1": {
       "role": "development",
       "region": "khu",
-      "route_id": "campus_gis_8192_scurve_r1",
+      "route_id": "KHU_R1",
       "surface": "regain/surfaces/khu.json",
       "recording": "recordings/KHU_R1"
     },
-    "KHU_R5": {
+    "KHU_R2": {
       "role": "development",
       "region": "khu",
-      "route_id": "campus_gis_8192_khuisa_r5",
+      "route_id": "KHU_R2",
       "surface": "regain/surfaces/khu.json",
-      "recording": "recordings/KHU_R5"
+      "recording": "recordings/KHU_R2"
     },
-    "KHU_R6": {
+    "KHU_R3": {
       "role": "development",
       "region": "khu",
-      "route_id": "campus_gis_8192_khuisa_r6",
+      "route_id": "KHU_R3",
       "surface": "regain/surfaces/khu.json",
-      "recording": "recordings/KHU_R6"
+      "recording": "recordings/KHU_R3"
     },
     "AMvalley_R1": {
       "role": "development",
       "region": "amvalley",
-      "route_id": "uavscenes_amvalley_r1",
+      "route_id": "AMvalley_R1",
       "surface": "regain/surfaces/amvalley.json",
       "recording": "recordings/AMvalley_R1",
       "feature_depth_m": 150.0
@@ -38,44 +37,44 @@
     "HKairport_R1": {
       "role": "development",
       "region": "hkairport",
-      "route_id": "uavscenes_hkairport_r1",
+      "route_id": "HKairport_R1",
       "surface": "regain/surfaces/hkairport.json",
       "recording": "recordings/HKairport_R1"
     },
     "HKisland_R1": {
       "role": "development",
       "region": "hkisland",
-      "route_id": "uavscenes_hkisland_r1",
+      "route_id": "HKisland_R1",
       "surface": "regain/surfaces/hkisland.json",
       "recording": "recordings/HKisland_R1"
     },
     "KHU_R4": {
       "role": "confirmation",
       "region": "khu",
-      "route_id": "campus_gis_8192_open_arc_r4",
+      "route_id": "KHU_R4",
       "surface": "regain/surfaces/khu.json",
       "recording": "recordings/KHU_R4"
     },
-    "AMtown": {
+    "AMtown_R1": {
       "role": "confirmation",
       "region": "amtown",
-      "route_id": "uavscenes_amtown_r1",
+      "route_id": "AMtown_R1",
       "surface": "regain/surfaces/amtown.json",
-      "recording": "recordings/AMtown"
+      "recording": "recordings/AMtown_R1"
     },
-    "Jeju": {
+    "Jeju_R1": {
       "role": "confirmation",
       "region": "jeju",
-      "route_id": "jeju_gis_8192_h74_confirm_triangle",
+      "route_id": "Jeju_R1",
       "surface": "regain/surfaces/jeju.json",
-      "recording": "recordings/Jeju"
+      "recording": "recordings/Jeju_R1"
     },
-    "Yeongdeungpo": {
+    "Yeongdeungpo_R1": {
       "role": "confirmation",
       "region": "yeongdeungpo",
-      "route_id": "yeongdeungpo_gis_8192_h74_confirm_quadrilateral",
+      "route_id": "Yeongdeungpo_R1",
       "surface": "regain/surfaces/yeongdeungpo.json",
-      "recording": "recordings/Yeongdeungpo"
+      "recording": "recordings/Yeongdeungpo_R1"
     }
   }
 }

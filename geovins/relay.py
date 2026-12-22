@@ -93,6 +93,7 @@ def flight_settings(run_dir, settings):
     surface = Path(route['surface']).relative_to(paths.configs())
     return dict(flight_id=uuid.uuid4().hex, configuration=chosen['name'], thesis_name=chosen['thesis_name'],
                 reprojection=bool(chosen['reprojection']), inflation=bool(chosen['inflation']),
+                tracking_matcher=chosen.get('tracking_matcher', 'superpoint'),
                 route_key=mission.get('route_key'), route_id=mission['route_id'], region=route['region'],
                 flight_height_m=float(mission['altitude_m']), calibration=calibration, surface=str(surface),
                 tiles='geovins/tiles/' + mission['route_id'],

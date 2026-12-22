@@ -53,6 +53,7 @@ def position_error(times, xyz, truth_csv, begin_s=None, end_s=None):
     return dict(samples=int(valid.sum()), rmse_2d_m=float(np.sqrt(np.mean(horizontal ** 2))),
                 rmse_3d_m=float(np.sqrt(np.mean(np.sum(error ** 2, axis=1)))),
                 max_2d_m=float(horizontal.max()), final_2d_m=float(horizontal[-1]),
+                mean_up_error_m=float(np.mean(error[:, 2])), rmse_up_m=float(np.sqrt(np.mean(error[:, 2] ** 2))),
                 first_s=float(times[valid][0]), last_s=float(times[valid][-1]))
 
 

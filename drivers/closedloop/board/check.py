@@ -131,7 +131,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--frame', type=Path, help='camera JPEG for one matcher round')
     parser.add_argument('--pose', type=Path, help='JSON with position_enu_m and yaw_enu_rad of the frame')
-    parser.add_argument('--route-id', default='campus_gis_8192_scurve_r1', help='simulation route ID (map region)')
+    parser.add_argument('--route-id', default='KHU_R1', help='simulation route ID (map region)')
     parser.add_argument('--flight-height-m', type=float, default=80.)
     parser.add_argument('--horizontal-fov-deg', type=float, default=48.808874951732385,
                         help='pinhole camera of the frame (default: the C270 profile)')

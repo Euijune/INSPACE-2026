@@ -43,7 +43,7 @@ def write_json(path, data):
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--route', required=True, help='route name in configs/regain/routes.json (e.g. KHU_R5)')
+    parser.add_argument('--route', required=True, help='route name in configs/regain/routes.json (e.g. KHU_R2)')
     parser.add_argument('--method', required=True,
                         help='comparison method: {} (or a native operator)'.format(', '.join(config.METHODS)))
     parser.add_argument('--delay', default='7411', help='delay schedule after the filter exchange (7411, 7412, 7413 or a file)')
@@ -78,7 +78,7 @@ def run(args):
     operator = config.method_operator(args.method)
     recording_dir = args.recording or paths.data_path(route['recording'])
     recording = Recording(recording_dir, archive=args.frames_archive, index=args.frames_index)
-    recording.check(map_version='v3')
+    recording.check()
     bundle = recording.bundle
     if bundle['route_id'] != route['route_id']:
         raise ValueError('Recording route {} differs from {}'.format(bundle['route_id'], route['route_id']))
@@ -115,7 +115,7 @@ def run(args):
     seed = phases.seed
     write_json(out / 'run.json', dict(
         route=args.route, route_id=route['route_id'], method=args.method, operator=operator,
-        delay_seed=suffix.seed, prefix_delay_seed=prefix.seed, map_version='v3', truth_derived=False,
+        delay_seed=suffix.seed, prefix_delay_seed=prefix.seed, truth_derived=False,
         initialization='live' if args.live_init else 'recorded', observation=observation,
         feature_depth_m=calibration['fi_max_dist'], joint=vars(joint), filter=filter_settings,
         route_start_us=phases.route_us, route_end_us=recording.route_end_us, replay_end_us=end_us,

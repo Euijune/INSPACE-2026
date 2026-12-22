@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# On the board: build $REGAIN_DATA (default ~/regain_data) as symlinks to data that already exists on the board,
-# from scripts/data_links/board.tsv ("<path under REGAIN_DATA><TAB><source>", a source starting with ~/ is
+# On the board: build $REGAIN_DATA (default ~/regain_dataset) as symlinks to data that already exists on the board,
+# from scripts/board/data_links.tsv ("<path under REGAIN_DATA><TAB><source>", a source starting with ~/ is
 # relative to the board home). Existing links are replaced; regular files and directories are never overwritten.
 # Usage: scripts/board/link_data.sh [--check]
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-table="$here/../data_links/board.tsv"
-data="${REGAIN_DATA:-$HOME/regain_data}"
+table="$here/data_links.tsv"
+data="${REGAIN_DATA:-$HOME/regain_dataset}"
 check=0
 [[ "${1:-}" == --check ]] && check=1
 

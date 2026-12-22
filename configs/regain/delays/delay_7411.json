@@ -1,6 +1,5 @@
 {
   "seed": 7411,
-  "map_version": "v3",
   "schedule": "closed_loop_capture",
   "sample_unit": "seconds",
   "sample_quantity": "capture_to_apply_s",

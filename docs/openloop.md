@@ -17,12 +17,12 @@ By default the replay reuses the matching responses recorded with the recording 
 
 - `build/<arch>/bin/native_regain` (`native/regain_filter/build.sh OPENVINS_SOURCE`) and `build/<arch>/bin/joint_init` (`native/joint_init/build.sh CERES_PREFIX`, a static Ceres 2.0 with MINIGLOG).
 - A Python 3.10 environment with PyTorch (CUDA), torchvision, kornia, OpenCV, SciPy, NumPy and rasterio.
-- `$REGAIN_DATA` linked from `scripts/data_links/core.tsv`: the reference maps (`maps/<region>/dop.tif`, `dsm.tif`), the LightGlue sources and weights (`weights/`), and the recordings (`recordings/<route>`).
+- `$REGAIN_DATA` (the REGAIN dataset): the reference maps (`maps/<region>/dop.tif`, `dsm.tif`), the LightGlue sources and weights (`weights/`), and the recordings (`recordings/<route>`).
 
 ## Running
 
 ```bash
-python drivers/openloop/replay.py --route KHU_R5 --method REGAIN --delay 7412 --out $REGAIN_RUNS/KHU_R5/REGAIN_7412 --score
+python drivers/openloop/replay.py --route KHU_R2 --method REGAIN --delay 7412 --out $REGAIN_RUNS/KHU_R2/REGAIN_7412 --score
 ```
 
 | Option | Meaning |

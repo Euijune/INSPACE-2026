@@ -27,7 +27,7 @@ Two flight modes use the same procedure:
 
 ## Setup
 
-1. Link the environments and route profiles into `$REGAIN_DATA` (`scripts/data_links/sim.tsv`, then `scripts/link_local_data.sh`).
+1. The environments (`environments/<environment>/routes/<route>/route.json`) and route profiles (`routes/profiles/<route>.json`) are read from the REGAIN dataset at `$REGAIN_DATA`.
 2. Build PX4 SITL with the local changes (once):
    ```bash
    third_party/px4/setup_px4.sh ~/px4-regain      # clone v1.17.0, apply px4.patch, make px4_sitl

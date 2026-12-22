@@ -15,6 +15,11 @@ keyframe links, the persistent track IDs and the set of map-track IDs are shared
   registration and the absolute-position measurements are those of GeoVINS V3. The PnP thresholds are ground
   distances (1.0 m RANSAC, 2/3 m median) converted to pixels with the reprojection's height above ground,
   max(3 s, tau_R f / h) and max(2 s, tau_M f / h) px (s = width / 1024), never stricter than GeoVINS V3.
+- Tracking matcher of the reprojection path: SuperPoint + LightGlue, or ALIKED-N16 + LightGlue (``aliked``): the grid
+  image and the map window at twice their resolution (at most 1,024 and 2,048 keypoints), the ALIKED LightGlue for
+  the map and for the keyframe links (the same weights as REGAIN's tracking matcher). When the reprojection fails the
+  keyframe falls back to SuperPoint on the camera image; a change of feature type restarts the keyframe links.
+  Seed requests and joint initialization are the same for both.
 
 Every accepted map inlier keeps a persistent track ID; at most 40 observations per keyframe, half for tracks seen on
 the map before and half for new ones.
@@ -55,13 +60,18 @@ class TileGeometry(object):
 
 class GeovinsMatcher(CropMatcher):
     def __init__(self, surface, calibration, flight_height_m, device='cuda', lightglue_source=None, torch_home=None,
-                 tiles=None, projector=None, ground_thresholds_m=(1.0, 2. / 3.), trace=None):
+                 tiles=None, projector=None, ground_thresholds_m=(1.0, 2. / 3.), trace=None, aliked=None):
         """``tiles``: ``TileGeometry`` (nearest-tile tracking); ``projector``: ``projection.GroundProjector``
-        (reprojection tracking). Exactly one of them is given. ``trace``: text stream for the reprojection rows."""
+        (reprojection tracking). Exactly one of them is given. ``trace``: text stream for the reprojection rows.
+        ``aliked``: ``regain.matching.aliked.AlikedLightGlue`` for the reprojection path's tracking (None: SuperPoint)."""
         CropMatcher.__init__(self, surface, calibration, flight_height_m, device=device,
                              lightglue_source=lightglue_source, torch_home=torch_home)
         if (tiles is None) == (projector is None):
             raise ValueError('tracking needs either the tile geometry or the reprojection')
+        if aliked is not None and projector is None:
+            raise ValueError('ALIKED tracking needs the reprojection')
+        self.aliked = aliked
+        self.prev_glue = None
         self.tiles = tiles
         self.projector = projector
         self.ground_thresholds_m = tuple(float(v) for v in ground_thresholds_m)
@@ -93,14 +103,19 @@ class GeovinsMatcher(CropMatcher):
         return dict(count=int(len(ids)), qi=qi[ids], uv=uv[ids], xyz=xyz[ids], mp=mp[ids], R=R, pc=pc,
                     reproj=float(np.median(err)))
 
-    def track(self, f, t, camera_uv=None):
-        """LightGlue to the previous keyframe; ``camera_uv``: original-image pixels of reprojected keypoints."""
+    def track(self, f, t, camera_uv=None, glue=None):
+        """LightGlue to the previous keyframe; ``camera_uv``: original-image pixels of reprojected keypoints;
+        ``glue``: LightGlue of the feature type of ``f`` (default SuperPoint). A new feature type restarts the links."""
         rbd = self.rbd
+        glue = self.lg if glue is None else glue
+        if self.prev_glue is not glue:
+            self.prev = None
+        self.prev_glue = glue
         kp = rbd(f)['keypoints'].cpu().numpy() if camera_uv is None else camera_uv
         ids = np.full(len(kp), -1, np.int64)
         links = []
         if self.prev is not None:
-            res = rbd(self.lg({'image0': self.prev['f'], 'image1': f}))
+            res = rbd(glue({'image0': self.prev['f'], 'image1': f}))
             m = res['matches'].cpu().numpy()
             sc = res['scores'].cpu().numpy()
             for a, b in m[np.argsort(-sc)]:
@@ -153,9 +168,15 @@ class GeovinsMatcher(CropMatcher):
         pair = self.projector.project(dict(job, rgb=cv2.cvtColor(job['bgr'], cv2.COLOR_BGR2RGB)), return_remap=True)
         if pair['status'] != 'ok':
             return pair, None, None
-        gray = cv2.cvtColor(pair['query_rgb'], cv2.COLOR_RGB2GRAY)
-        features = self.sp.extract(torch.from_numpy(gray).float()[None].to(self.device) / 255., resize=None)
-        grid_uv = self.rbd(features)['keypoints'].cpu().numpy()
+        if self.aliked is not None:
+            from regain.matching.aliked import _resize_for_features, _tensor
+            image, scale = _resize_for_features(pair['query_rgb'], 2.)
+            features = self.aliked.query.extract(_tensor(torch, image, self.device), resize=None)
+            grid_uv = (self.rbd(features)['keypoints'].cpu().numpy() + .5) / scale - .5
+        else:
+            gray = cv2.cvtColor(pair['query_rgb'], cv2.COLOR_RGB2GRAY)
+            features = self.sp.extract(torch.from_numpy(gray).float()[None].to(self.device) / 255., resize=None)
+            grid_uv = self.rbd(features)['keypoints'].cpu().numpy()
         height, width = pair['query_valid'].shape
         x, y = np.floor(grid_uv).astype(int).T
         x = np.clip(x, 0, width - 2)
@@ -183,14 +204,30 @@ class GeovinsMatcher(CropMatcher):
         origin = pair['grid_center_xy'] - (width - 1) / 2 * east_step - (height - 1) / 2 * north_step
         p0, px, py = self.surface.enu_to_px([origin, origin + east_step, origin + north_step])
         H = np.array([[px[0] - p0[0], py[0] - p0[0], p0[0]], [px[1] - p0[1], py[1] - p0[1], p0[1]], [0., 0., 1.]])
-        cut = cv2.cvtColor(pair['map_rgb'], cv2.COLOR_RGB2BGR)
-        qi, _, mp, count = self.match_cut(features, cut, H)
+        if self.aliked is not None:
+            qi, mp, count = self.aliked_cut(features, pair['map_rgb'], H)
+        else:
+            cut = cv2.cvtColor(pair['map_rgb'], cv2.COLOR_RGB2BGR)
+            qi, _, mp, count = self.match_cut(features, cut, H)
         if count:
             grid_map = cv2.perspectiveTransform(mp.reshape(-1, 1, 2), np.linalg.inv(H)).reshape(-1, 2)
             x, y = np.rint(grid_map).astype(int).T
             valid = pair['map_valid'][np.clip(y, 0, height - 1), np.clip(x, 0, width - 1)]
             qi, mp = qi[valid], mp[valid]
         return qi, camera_uv[qi], mp, len(qi)
+
+    def aliked_cut(self, features, map_rgb, H):
+        """ALIKED LightGlue between the grid features and the map window: query indices, DOP px, match count."""
+        from regain.matching.aliked import _resize_for_features, _tensor
+        rbd = self.rbd
+        image, scale = _resize_for_features(map_rgb, 2.)
+        fm = self.aliked.orthophoto.extract(_tensor(self.torch, image, self.device), resize=None)
+        m = rbd(self.aliked.glue({'image0': features, 'image1': fm}))['matches'].cpu().numpy()
+        if len(m) == 0:
+            return np.zeros(0, int), np.zeros((0, 2)), 0
+        window_px = (rbd(fm)['keypoints'][m[:, 1]].cpu().numpy().astype(np.float64) + .5) / scale - .5
+        mp = cv2.perspectiveTransform(window_px.reshape(-1, 1, 2), H).reshape(-1, 2)
+        return m[:, 0], mp, int(len(m))
 
     def ground_thresholds(self, agl):
         """PnP thresholds (px) of the reprojection path at height ``agl`` above ground."""
@@ -242,7 +279,8 @@ class GeovinsMatcher(CropMatcher):
             if features is None:
                 image = torch.from_numpy(np.ascontiguousarray(job['gray'])).float()[None].to(self.device) / 255.
                 features = self.sp.extract(image, resize=1024)
-            links = self.track(features, job['time'], camera_uv)
+            aliked = self.aliked is not None and camera_uv is not None
+            links = self.track(features, job['time'], camera_uv, self.aliked.glue if aliked else None)
             track_s = time.monotonic() - tic
             centre = np.asarray(job['camera_center_enu_m'], float)
             R = np.asarray(job['R_CtoE'], float).reshape(3, 3)
@@ -255,6 +293,8 @@ class GeovinsMatcher(CropMatcher):
                 if pair['status'] == 'ok':
                     info.update(gsd_m=pair['gsd_m'], margin_px=pair['margin_px'],
                                 query_shape=list(pair['query_valid'].shape), map_shape=list(pair['map_valid'].shape))
+                if self.aliked is not None:
+                    info['matcher'] = 'aliked-n16' if aliked else None
                 if camera_uv is not None:
                     qi, uv, mp, info['matches'] = self.reprojected_cut(pair, features, camera_uv)
                     best = self.pnp(qi, uv, mp, ransac_px, median_px)
@@ -276,6 +316,7 @@ class GeovinsMatcher(CropMatcher):
 
     def reset(self):
         self.prev = None
+        self.prev_glue = None
         self.next_id = 10000000
         self.geo_ids = set()
 
@@ -295,10 +336,19 @@ def build(settings, seed_log=None, trace=None):
     else:
         tiles = TileGeometry(settings['tiles'])
     models = settings['models']
+    aliked = None
+    if settings.get('tracking_matcher', 'superpoint') == 'aliked':
+        if not settings['reprojection']:
+            raise ValueError('ALIKED tracking needs the reprojection')
+        from regain.matching.aliked import AlikedLightGlue
+        aliked = AlikedLightGlue(settings['device'], models['lightglue_source'], models['torch_home'],
+                                 models.get('deform_conv_cuda_library'))
+    elif settings.get('tracking_matcher', 'superpoint') != 'superpoint':
+        raise ValueError('unknown tracking matcher ' + repr(settings['tracking_matcher']))
     matcher = GeovinsMatcher(surface, calibration, height, device=settings['device'],
                              lightglue_source=models['lightglue_source'], torch_home=models['torch_home'],
                              tiles=tiles, projector=projector, ground_thresholds_m=settings['ground_thresholds_m'],
-                             trace=trace)
+                             trace=trace, aliked=aliked)
     patch = PatchMatcher(surface.config, calibration, height)
     return surface, matcher, SeedMatcher(patch, matcher, log=seed_log)
 
@@ -316,6 +366,12 @@ def warm_up(matcher, calibration):
         reference = matcher.sp_map.extract(gray.expand(3, -1, -1).contiguous(), resize=None)
         matcher.lg({'image0': query, 'image1': reference})
         matcher.lg({'image0': grid, 'image1': query})
+        if matcher.aliked is not None:
+            from regain.matching.aliked import _tensor
+            rgb = (random.rand(600, 1000, 3) * 255).astype(np.uint8)
+            grid = matcher.aliked.query.extract(_tensor(torch, rgb, matcher.device), resize=None)
+            window = matcher.aliked.orthophoto.extract(_tensor(torch, rgb, matcher.device), resize=None)
+            matcher.aliked.glue({'image0': grid, 'image1': window})
         if str(matcher.device).startswith('cuda'):
             torch.cuda.synchronize()
     matcher.reset()
@@ -336,7 +392,8 @@ def _watch_memory(stop, floor=MEMORY_FLOOR_BYTES):
 
 def serve(conn, settings):
     """Matcher process. ``settings``: surface, calibration, flight_height_m, device, out, reprojection, tiles,
-    search_radius_m, ground_thresholds_m, models (lightglue_source, torch_home), warm_up, empty_cache."""
+    search_radius_m, ground_thresholds_m, models (lightglue_source, torch_home, deform_conv_cuda_library),
+    tracking_matcher ('superpoint' or 'aliked'), warm_up, empty_cache."""
     stop = threading.Event()
     threading.Thread(target=_watch_memory, args=(stop,), daemon=True).start()
     out = Path(settings['out'])
@@ -353,6 +410,7 @@ def serve(conn, settings):
             streams.append(trace)
         surface, matcher, seed = build(settings, seed_log, trace)
         info = dict(pid=os.getpid(), load_s=time.monotonic() - started, reprojection=bool(settings['reprojection']),
+                    tracking_matcher=settings.get('tracking_matcher', 'superpoint'),
                     tiles=len(matcher.tiles) if matcher.tiles is not None else 0)
         if settings.get('warm_up', True):
             info['warm_up_s'] = warm_up(matcher, settings['calibration'])

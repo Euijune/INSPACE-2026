@@ -4,17 +4,17 @@
 #   2. filter replay of one recorded flight (GeoVINS† + reprojection) with the inflation off and on: the map-packet
 #      decisions and inflations of both runs;
 #   3. with --flight: one KHU R1 closed-loop flight (GeoVINS† + reprojection + REGAIN) cut after 120 s of ROUTE
-#      (needs the simulator environment of docs/simulation.md and the board prepared by geovins/deploy.sh).
+#      (needs the simulator environment of sim/launch/launch_route.py and the board prepared by geovins/deploy.sh).
 # Usage: scripts/smoke/geovins.sh [--flight] [RECORDED_FLIGHT]
-#   RECORDED_FLIGHT  a recorded flight folder (default $REGAIN_DATA/geovins/flights/reprojection/khu_r6-a1)
+#   RECORDED_FLIGHT  a recorded flight folder (default $REGAIN_DATA/geovins/flights/reprojection/KHU_R3-1-1)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 flight=0
 [[ "${1:-}" == --flight ]] && { flight=1; shift; }
-data=${REGAIN_DATA:-$HOME/regain_data}
+data=${REGAIN_DATA:-$HOME/regain_dataset}
 runs=${REGAIN_RUNS:-$HOME/regain_runs}
-record=${1:-$data/geovins/flights/reprojection/khu_r6-a1}
+record=${1:-$data/geovins/flights/reprojection/KHU_R3-1-1}
 python=${REGAIN_PYTHON:-python3}
 binary="$repo/build/$(uname -m)/bin/native_geovins"
 out="$runs/smoke/geovins_$(date +%Y%m%d_%H%M%S)"

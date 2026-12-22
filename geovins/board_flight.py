@@ -100,12 +100,17 @@ def session_settings(flight, out):
 def matcher_settings(flight, out, device):
     from regain.matching import models
     settings = config.filter_settings()['matcher']['reprojection']
+    model_settings = models.load_settings()
+    library = paths.build() / 'lib' / 'deform_conv2d_cuda.so'   # ALIKED's CUDA kernel on the board (scripts/board/build.sh)
+    if 'deform_conv_cuda_library' not in model_settings and library.is_file():
+        model_settings['deform_conv_cuda_library'] = str(library)
     return dict(surface=str(paths.config_path(flight['surface'])), calibration=flight['calibration'],
                 flight_height_m=float(flight['flight_height_m']), device=device, out=str(out),
                 reprojection=bool(flight['reprojection']), tiles=str(paths.data_path(flight['tiles'])),
                 search_radius_m=float(settings['search_radius_m']),
                 ground_thresholds_m=[settings['pnp_ransac_ground_m'], settings['pnp_median_ground_m']],
-                models=models.load_settings(), warm_up=True, empty_cache=True)
+                tracking_matcher=flight.get('tracking_matcher', 'superpoint'),
+                models=model_settings, warm_up=True, empty_cache=True)
 
 
 def start_matcher(settings, timeout_s):

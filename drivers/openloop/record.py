@@ -19,7 +19,7 @@ Afterwards the bundle is exported (``regain.recording.export_bundle``) and check
     release.json  input/  exchange/  scoring/  runtime/
 
 Environment: the simulator's (``PX4_ROOT``, optionally ``PX4_BUILD``, ``XRCE_AGENT``; see
-docs/simulation.md) and ``REGAIN_PYTHON``, a Python with PyTorch for the live estimator (default: this
+sim/launch/launch_route.py) and ``REGAIN_PYTHON``, a Python with PyTorch for the live estimator (default: this
 interpreter). The launcher takes the desktop Gazebo lock itself.
 """
 import argparse
@@ -41,7 +41,7 @@ from regain.recording import Recording, export_bundle  # noqa: E402
 def check(path, route=None):
     recording = Recording(path)
     try:
-        recording.check(map_version='v3')
+        recording.check()
         if route is not None and recording.bundle['route_id'] != config.route_settings(route)['route_id']:
             raise ValueError('Recording route {} differs from {}'.format(recording.bundle['route_id'], route))
         phases = recording.phases
@@ -100,7 +100,7 @@ def fly(args):
     export_bundle(run_dir, run_dir / 'sensors', out / 'input', camera)
     (run_dir / 'exchange').rename(out / 'exchange')
     (out / 'release.json').write_text(json.dumps(dict(
-        accepted=True, map_version='v3', recording_revision='exchange_linked',
+        accepted=True, recording_revision='exchange_linked',
         split=config.route_settings(args.route).get('role'), route_cutoff_s=args.route_cutoff_s,
         mission_passed=mission.get('passed'), swap_event_us=live['swap_event_us']), indent=2) + '\n')
     return check(out, args.route)

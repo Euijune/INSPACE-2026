@@ -1,5 +1,5 @@
-# Board data of GeoVINS† flights: "<path under ~/regain_data><TAB><existing board source, ~ = board home>".
-# Array-backed map rasters (regain/rasters.py) of map v3, SuperPoint/LightGlue sources and weights, KHU tile geometry.
+# Board data of GeoVINS† flights: "<path under ~/regain_dataset><TAB><existing board source, ~ = board home>".
+# Array-backed map rasters (regain/rasters.py), SuperPoint/LightGlue sources and weights, KHU tile geometry.
 maps/khu/dop.tif.data.npy	~/h74/H74-4/maps/khu/dop_025m_v3.tif.data.npy
 maps/khu/dop.tif.mask.npy	~/h74/H74-4/maps/khu/dop_025m_v3.tif.mask.npy
 maps/khu/dop.tif.meta.json	~/h74/H74-4/maps/khu/dop_025m_v3.tif.meta.json

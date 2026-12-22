@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Prepare the Jetson Xavier NX for GeoVINS† flights (run on the board, inside ~/REGAIN):
-#   1. link the board data listed in geovins/board/data_links.tsv into $REGAIN_DATA (default ~/regain_data); tile
-#      geometries copied by geovins/deploy.sh to build/data/geovins/tiles are linked as geovins/tiles/<route_id>;
+#   1. link the board data listed in geovins/board/data_links.tsv into $REGAIN_DATA (default ~/regain_dataset); tile
+#      geometries copied by geovins/deploy.sh to build/data/geovins/tiles are linked as geovins/tiles/<route name>;
 #   2. build build/aarch64/bin/native_geovins under the board lock (JetPack 4.6 Boost 1.65 from the runtime prefix).
 # Usage: geovins/board/setup.sh [--no-build]
 # Environment: REGAIN_BOARD_RUNTIME (default ~/h56_geovins_msckf/runtime), OPENVINS_SOURCE (default its open_vins).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-data=${REGAIN_DATA:-$HOME/regain_data}
+data=${REGAIN_DATA:-$HOME/regain_dataset}
 runtime=${REGAIN_BOARD_RUNTIME:-$HOME/h56_geovins_msckf/runtime}
 missing=0
 while IFS=$'\t' read -r target source; do

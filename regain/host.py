@@ -326,7 +326,7 @@ class Host(object):
         if self.core.set_seed(self.seed['position_enu_m']) is False:
             raise RuntimeError('A start has already been installed')
         self.core.holding = bool(holding)
-        self.record(dict(type='ekf2_start', map_version='v3', **self.seed))
+        self.record(dict(type='ekf2_start', **self.seed))
 
     @property
     def next_due_event_s(self):
@@ -411,7 +411,7 @@ class Host(object):
     def _record_response(self, request, issued, due, sample, result, row, apply_start):
         event = dict(row)
         sequence = self.delay.sequence(request['request_index']) if isinstance(self.delay, DelayBranch) else self.delay
-        event.update(type='map_response', map_version='v3', truth_derived=False,
+        event.update(type='map_response', truth_derived=False,
                      mode=request['mode'], request_index=request['request_index'],
                      capture_s=request['capture_s'], request_event_s=issued,
                      capture_phase=(self.recorded_phases.at(int(round(request['capture_s'] * 1e6)))
@@ -492,7 +492,7 @@ class Host(object):
         issued = self.now_s
         sample = self.delay.at(self.request_index) if self.delay is not None else (0. if self.logical else None)
         capture_timing = self.delay.capture_timing(self.request_index, request['mode']) if self.delay else None
-        self.record(dict(type='map_request', map_version='v3', truth_derived=False, mode=request['mode'],
+        self.record(dict(type='map_request', truth_derived=False, mode=request['mode'],
                          request_index=self.request_index, capture_s=capture_s, request_event_s=issued,
                          request_mono_s=request['request_mono_s'],
                          camera_center_enu_m=request['camera_center_enu_m'],

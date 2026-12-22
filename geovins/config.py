@@ -4,7 +4,7 @@
 - ``configs/geovins/filter.json``: GeoVINS V3 filter session, joint initialization and matcher settings.
 - ``configs/geovins/flight.json``: closed-loop link settings.
 - Routes come from ``configs/regain/routes.json`` (region, route ID, map surface, feature depth); the nearest-tile
-  geometry of a route is ``$REGAIN_DATA/geovins/tiles/<route_id>`` (``manifest.json``, ``db.npz``).
+  geometry of a route is ``$REGAIN_DATA/geovins/tiles/<route name>`` (``manifest.json``, ``db.npz``).
 
 Python 3.6 compatible.
 """
@@ -46,7 +46,7 @@ def route_by_id(route_id):
         if entry['route_id'] == route_id:
             settings = regain_config.route_settings(name)
             settings['surface'] = str(settings['surface'])
-            settings['tiles'] = str(paths.data_path('geovins/tiles/' + route_id))
+            settings['tiles'] = str(paths.data_path('geovins/tiles/' + name))
             return settings
     raise ValueError('no route with route ID ' + str(route_id))
 

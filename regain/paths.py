@@ -4,7 +4,7 @@ Every location comes from an environment variable with a default, so no code in
 this repository holds an absolute path:
 
 - ``REGAIN_ROOT``: repository root (default: the parent of this package).
-- ``REGAIN_DATA``: data root (default ``~/regain_data``).
+- ``REGAIN_DATA``: data root (default ``~/regain_dataset``).
 - ``REGAIN_RUNS``: run output root (default ``~/regain_runs``).
 - ``REGAIN_BOARD``: ssh target of the Jetson Xavier NX, an ~/.ssh/config alias or user@host (default ``xavier``).
 - ``REGAIN_BOARD_ROOT``: repository copy on the board (default ``~/REGAIN``).
@@ -33,8 +33,8 @@ def root():
 
 
 def data():
-    """Data root (symlinks built by scripts/link_local_data.sh)."""
-    return _directory('REGAIN_DATA', '~/regain_data')
+    """Data root (the REGAIN dataset)."""
+    return _directory('REGAIN_DATA', '~/regain_dataset')
 
 
 def runs():

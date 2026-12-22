@@ -2,13 +2,14 @@
 
 GeoVINS† is our implementation of GeoVINS V3: an MSCKF visual-inertial filter (OpenVINS) whose map observations are 3D map points. Every tracking keyframe is matched to the reference orthophoto with SuperPoint + LightGlue, the matches are lifted with the DSM, and an EPnP RANSAC accepts the pose. The accepted map inliers become map-point observations of the filter: a map point that is already a landmark gets a bearing and an absolute-position measurement (σ = 1, 1, 2 m), a new one is registered by delayed initialization from at least three keyframe observations. Both tests are χ² 95 % gates. The camera is the C270 model (1280 × 720) and the joint initialization during the GNSS hold follows the REGAIN thesis setting (patch registration, SuperPoint + LightGlue fallback, 3 to 5 keyframes solved with the IMU).
 
-The thesis reports three configurations (`configs/geovins/configurations.json`):
+The thesis reports the first three configurations (`configs/geovins/configurations.json`); INSPACE-2026 adds the ALIKED tracking variant, which only swaps the tracking matcher of the reprojection path (seed requests and joint initialization are unchanged; when the reprojection fails a keyframe falls back to SuperPoint on the camera image):
 
 | Configuration | Thesis name | Tracking map input | PnP thresholds | Filter |
 |---|---|---|---|---|
 | `geovins` | GeoVINS† | nearest map tile, rotated to the estimated heading | 3 px RANSAC, 2 px median (per 1024 px of width) | GeoVINS V3 |
 | `reprojection` | GeoVINS† + reprojection | camera image reprojected on a 0.5 m ground grid with the VIO pose and the DSM, next to the map window of the same grid (+15 m on every side) | 1.0 m RANSAC, 2/3 m median ground distance, converted with the height above ground, never below the pixel thresholds | GeoVINS V3 |
 | `reprojection_regain` | GeoVINS† + reprojection + REGAIN | as above | as above | GeoVINS V3 with the REGAIN map-packet inflation |
+| `reprojection_regain_aliked` | GeoVINS† + reprojection + REGAIN (ALIKED) | as above, matched with ALIKED-N16 + LightGlue (grid image and map window at twice their resolution, at most 1,024 and 2,048 keypoints; keyframe links with the ALIKED LightGlue) | as above | as above |
 
 **REGAIN on map points.** One map packet is the map-point observation set of one tracking response (plus the delayed registrations that its keyframe links finished). When a packet had at least one registration or absolute-position test and every test was rejected, the filter adds q B Bᵀ to the covariance, where B moves the east/north position of the IMU, every clone and every global landmark together (the shared horizontal translation). q follows the REGAIN scale rule with the 5 m horizontal cap: b = max(1, min(2, 25 m² / λmax(P_EN))), q = (b − 1) tr(P_EN) / 2. Relative positions keep their covariance. The native filter applies it when `GEOVINS_REGAIN_INFLATION=1`; without the variable it is off.
 
@@ -37,10 +38,9 @@ Desktop:
 ```bash
 native/geovins_filter/build.sh ~/workspace/open_vins     # build/x86_64/bin/native_geovins
 native/joint_init/build.sh CERES_PREFIX                   # build/x86_64/bin/joint_init (if not built yet)
-scripts/link_local_data.sh                                # $REGAIN_DATA, including scripts/data_links/geovins.tsv
 ```
 
-`scripts/data_links/geovins.tsv` adds the tile geometry of every route (`geovins/tiles/<route_id>`: `manifest.json` and `db.npz` of the map v3 C270 tile database; used by the `geovins` configuration) and the recorded closed-loop flights of the three configurations (`geovins/flights/<configuration>/…`, inputs of the filter replay).
+The dataset holds the tile geometry of every route (`geovins/tiles/<route>`: `manifest.json` and `db.npz` of the map v3 C270 tile database; used by the `geovins` configuration) and the recorded closed-loop flights of the three configurations (`geovins/flights/<configuration>/<route>-<round>-<attempt>`, inputs of the filter replay).
 
 Board (Jetson Xavier NX, JetPack 4.6), from the desktop:
 
@@ -48,7 +48,7 @@ Board (Jetson Xavier NX, JetPack 4.6), from the desktop:
 REGAIN_BOARD=<ssh target> geovins/deploy.sh
 ```
 
-It copies `regain/`, `geovins/`, `native/`, `configs/` and `drivers/closedloop/link.py` to `$REGAIN_BOARD_ROOT` (default `~/REGAIN`), copies the tile geometries to `build/data/geovins/tiles` there, links the board's map v3 arrays and SuperPoint/LightGlue weights into `~/regain_data` (`geovins/board/data_links.tsv`) and builds `native_geovins` under `~/REGAIN/.board.lock` with the runtime prefix (Boost 1.65): `REGAIN_EXTRA_CXXFLAGS=-I<prefix>/include REGAIN_EXTRA_LDLIBS="-L<prefix>/lib/aarch64-linux-gnu -l:libboost_system.so.1.65.1"`. `joint_init` must be built on the board as well (`native/joint_init/build.sh` with the runtime Ceres). The board Python is `env36` of `~/h56_geovins_msckf/runtime` (`REGAIN_BOARD_PYTHON`; PyTorch 1.10 with CUDA).
+It copies `regain/`, `geovins/`, `native/`, `configs/` and `drivers/closedloop/link.py` to `$REGAIN_BOARD_ROOT` (default `~/REGAIN`), copies the tile geometries to `build/data/geovins/tiles` there, links the board's map v3 arrays and SuperPoint/LightGlue weights into `~/regain_dataset` (`geovins/board/data_links.tsv`) and builds `native_geovins` under `~/REGAIN/.board.lock` with the runtime prefix (Boost 1.65): `REGAIN_EXTRA_CXXFLAGS=-I<prefix>/include REGAIN_EXTRA_LDLIBS="-L<prefix>/lib/aarch64-linux-gnu -l:libboost_system.so.1.65.1"`. `joint_init` must be built on the board as well (`native/joint_init/build.sh` with the runtime Ceres). The board Python is `env36` of `~/h56_geovins_msckf/runtime` (`REGAIN_BOARD_PYTHON`; PyTorch 1.10 with CUDA).
 
 ## Closed-loop flight
 
@@ -103,6 +103,6 @@ scripts/smoke/geovins.sh --flight   # additionally a KHU R1 closed-loop flight c
 ## Notes
 
 - The thesis flights ran with the board's desktop GUI off (`systemctl isolate multi-user.target`, which needs sudo on the board). `run_flight.sh` records the GUI state in `platform.txt`; it does not change it.
-- The board needs `~/regain_data` links to the map v3 arrays; `geovins/board/data_links.tsv` lists the board folders they come from.
+- The board needs `~/regain_dataset` links to the map v3 arrays; `geovins/board/data_links.tsv` lists the board folders they come from.
 - `REGAIN_BOARD` may be an ssh host alias; the relay resolves the board's address for the TCP link with `ssh -G`.
 - Board outputs stay under `<board root>/runs/geovins/<flight>`; the relay copies them to `runtime/board/` after every flight.

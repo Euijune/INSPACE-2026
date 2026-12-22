@@ -1,7 +1,7 @@
 # Board data links: <path under REGAIN_DATA on the board><TAB><existing source on the board>.
-# Sources starting with ~/ are relative to the board home. Read by scripts/board/link_data.sh on the board,
-# never by scripts/link_local_data.sh on the desktop. Map rasters are the array-backed copies of the map v3
-# GeoTIFFs listed in core.tsv (regain/rasters.py: <path>.data.npy, .mask.npy, .meta.json).
+# Sources starting with ~/ are relative to the board home. Read by scripts/board/link_data.sh on the board.
+# Map rasters are the array-backed copies (regain/rasters.py: <path>.data.npy, .mask.npy, .meta.json) of the
+# dataset maps maps/<region>/{dop,dsm}.tif.
 maps/khu/dop.tif.data.npy	~/h74/H74-4/maps/khu/dop_025m_v3.tif.data.npy
 maps/khu/dop.tif.mask.npy	~/h74/H74-4/maps/khu/dop_025m_v3.tif.mask.npy
 maps/khu/dop.tif.meta.json	~/h74/H74-4/maps/khu/dop_025m_v3.tif.meta.json

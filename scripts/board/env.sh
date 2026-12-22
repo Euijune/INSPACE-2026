@@ -6,7 +6,7 @@
 # prefix/, ceres/ and open_vins/; it is only read.
 _regain_board_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 export REGAIN_ROOT="${REGAIN_ROOT:-$_regain_board_root}"
-export REGAIN_DATA="${REGAIN_DATA:-$HOME/regain_data}"
+export REGAIN_DATA="${REGAIN_DATA:-$HOME/regain_dataset}"
 export REGAIN_RUNS="${REGAIN_RUNS:-$REGAIN_ROOT/runs}"
 export REGAIN_BOARD_RUNTIME="${REGAIN_BOARD_RUNTIME:-$HOME/h56_geovins_msckf/runtime}"
 export REGAIN_BOARD_PYTHON="${REGAIN_BOARD_PYTHON:-$REGAIN_BOARD_RUNTIME/env36/bin/python}"
