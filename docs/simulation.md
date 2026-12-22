@@ -73,13 +73,13 @@ Main options (`--help` lists all):
 
 | Phase | What happens |
 |---|---|
-| WARMUP | The supervisor confirms the GNSS EKF2 profile (`EKF2_GPS_CTRL 3`, `EKF2_EV_CTRL 0`, `EKF2_HGT_REF 1`), sets the EKF origin to the launch point, uploads the mission at PX4's measured launch altitude plus the hold height, waits until PX4 telemetry has been ready for 2 s, then commands takeoff and arms. |
+| WARMUP | The supervisor confirms the GNSS EKF2 profile (`EKF2_GPS_CTRL 3`, `EKF2_EV_CTRL 0`, barometer height reference `EKF2_HGT_REF 0` for the whole flight), sets the EKF origin to the launch point, uploads the mission at PX4's measured launch altitude plus the hold height, waits until PX4 telemetry has been ready for 2 s, then commands takeoff and arms. |
 | TAKEOFF | AUTO_TAKEOFF at 5 m/s to the hold height; the phase ends 2 s after PX4 enters AUTO_LOITER. |
 | ROUTE_AUX_WARMUP | GNSS hold. The EKF2 start point is written (`hold_start_ekf2.json`) and published once on the known-start topic. closed-loop: wait for the estimator's health message (below), at most 90 s from the hold start. recording: wait `--hold-s` or the release event. |
-| ROUTE_HANDOVER | closed-loop: EKF2 switches to `EKF2_GPS_CTRL 0`, `EKF2_EV_CTRL 15`, `EKF2_HGT_REF 3`; done when EKF2 fuses external-vision position, height, velocity and yaw and no GNSS (15 s limit). recording: GNSS stays. |
+| ROUTE_HANDOVER | closed-loop: EKF2 switches to `EKF2_GPS_CTRL 0`, `EKF2_EV_CTRL 15`, `EKF2_HGT_REF 0` (the external-vision height is an aid whose bias EKF2 estimates); done when EKF2 fuses external-vision position, height, velocity and yaw and no GNSS (15 s limit). recording: GNSS stays. |
 | ROUTE | AUTO_MISSION at 10 m/s (or the profile's speeds), 15 m acceptance radius; `route_start_ekf2.json` is written. GNSS fixes are withheld from EKF2 in closed-loop flights. |
 | LAND_EV_WARMUP | closed-loop: GNSS returns beside external vision (`EKF2_GPS_CTRL 3`, `EKF2_EV_CTRL 14`) until EKF2 fuses it (150 s limit). |
-| LAND_HANDOVER | closed-loop: external vision off, GNSS height (`EKF2_EV_CTRL 0`, `EKF2_HGT_REF 1`). |
+| LAND_HANDOVER | closed-loop: external vision off (`EKF2_EV_CTRL 0`, `EKF2_HGT_REF 0`). |
 | LAND | AUTO_LAND at the current position (0.7 m/s near the ground) until touchdown and disarm, then DONE. |
 
 An abort during ROUTE goes through the same landing handover, so the vehicle always lands on GNSS. Abort reasons appear in `mission_result.json` (`failure`), e.g. `map_initialization_timeout`, `route_switch_timeout`, `route_timeout`, `px4_failsafe`.

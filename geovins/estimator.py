@@ -27,6 +27,9 @@ class GeovinsEstimator(Estimator):
         self.seed_yaw = None
         self.seed_yaw_offset = None
         self.last_sent = None
+        # External-vision down is minus the altitude above mean sea level when set (stock PX4 EKF2),
+        # otherwise it is measured from the launch point.
+        self.map_origin_altitude_m = None
 
     def set_seed(self, position, yaw_enu_rad=None):
         """Known start (map ENU) and its EKF2 heading; installed once."""
@@ -61,6 +64,7 @@ class GeovinsEstimator(Estimator):
         if identity == self.last_sent:
             return None
         result = external_vision(self.state, self.launch, int(now_us), reset_counter=self.reset_counter,
+                                 map_origin_altitude_m=self.map_origin_altitude_m,
                                  variance_floor=variance_floor, max_age_us=max_age_us)
         self.last_sent = identity
         return result

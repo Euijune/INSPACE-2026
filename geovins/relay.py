@@ -97,6 +97,7 @@ def flight_settings(run_dir, settings):
                 flight_height_m=float(mission['altitude_m']), calibration=calibration, surface=str(surface),
                 tiles='geovins/tiles/' + mission['route_id'],
                 launch_position_map_m=[float(v) for v in resolution['spawn_enu_m']],
+                map_origin_altitude_m=float(resolution['origin'][2]),
                 launch_yaw_enu_rad=float(resolution['initial_yaw_enu_rad']),
                 link=config.flight_settings()['link'], truth_derived=False)
 

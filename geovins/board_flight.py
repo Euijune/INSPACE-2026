@@ -141,6 +141,7 @@ def run(flight, out, device):
     cal = flight['calibration']
     core = GeovinsEstimator(out / 'filter', cal, flight['launch_position_map_m'], float(flight['launch_yaw_enu_rad']),
                             session, joint)
+    core.map_origin_altitude_m = flight.get('map_origin_altitude_m')
     clock = SimClock()
     send_lock = threading.Lock()
     control = image = None
