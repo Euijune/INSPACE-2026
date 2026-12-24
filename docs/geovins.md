@@ -54,11 +54,13 @@ It copies `regain/`, `geovins/`, `native/`, `configs/` and `drivers/closedloop/l
 
 ```bash
 source sim/launch/env.sh
-export PX4_ROOT=... PX4_BUILD=... XRCE_AGENT=... REGAIN_BOARD=<ssh target>
+export PX4_ROOT=... PX4_BUILD=... REGAIN_BOARD=<ssh target> REGAIN_BOARD_ROOT=~/INSPACE-2026
 python3 geovins/fly.py --route KHU_R1 --configuration reprojection_regain --out $REGAIN_RUNS/geovins/KHU_R1_reprojection_regain
 ```
 
-The flight follows the simulator procedure (GNSS takeoff and hold, handover to external vision, ROUTE without GNSS, GNSS landing). The relay starts the board host, which loads the matchers (about 15 s) and waits for the desktop. During the hold the seed requests are matched at the known start (EKF2 position and heading at the hold start); five seconds after the first accepted seed, 3 to 5 keyframes are solved jointly and the initialized filter replaces the bootstrap filter. From then on every new filter state is sent to PX4 when it is at most 250 ms old (`output_max_age_ms`); ROUTE starts once a fresh output (at most 150 ms old at the desktop) reports the initialized filter. From the landing handover on, the estimator stops.
+The flight follows the simulator procedure (GNSS takeoff and hold, handover to external vision, ROUTE without GNSS, GNSS landing). The relay starts the board host, which loads the matchers (about 15 s) and waits for the desktop. During the hold the seed requests are matched at the known start (EKF2 position and heading at the hold start); five seconds after the first accepted seed, 3 to 5 keyframes are solved jointly and the initialized filter replaces the bootstrap filter. From then on every new filter state is sent to PX4 when it is at most 250 ms old (`output_max_age_ms`); ROUTE starts once a fresh output reports the initialized filter and PX4 follows the external vision. From the landing handover on, the estimator stops.
+
+The board process owns the MAVLink link to PX4 (`docs/mavlink.md`): the estimator IMU is PX4's `HIGHRES_IMU` (250 Hz, body FRD turned to FLU, EKF2's accelerometer bias added back from `SCALED_IMU`), the external vision goes to PX4 as `ODOMETRY`, and the mission supervisor runs in the same process. The desktop sends only the camera frames. Board outputs add `mission/` (the supervisor's records, also copied to `RUN_DIR/mission/`), `imu.csv` (IMU fed to the filter with the restored bias), `ev.csv` (each `ODOMETRY` with PX4's time at sending) and `px4_link` in `summary.json` (IMU rate and gaps, TIMESYNC, MAVLink packet loss). `geovins/score.py` adds the EKF2 resets and source flags from PX4's flight log (pyulog), the IMU check against the Gazebo IMU (`scoring/gazebo_imu.csv`) and the external-vision age at sending.
 
 | Option | Meaning |
 |---|---|

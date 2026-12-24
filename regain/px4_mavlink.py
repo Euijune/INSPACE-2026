@@ -38,6 +38,7 @@ MAV_FRAME_LOCAL_NED = 1
 MAV_ESTIMATOR_TYPE_VIO = 3
 POSE_DIAGONAL = (0, 6, 11, 15, 18, 20)     # upper-triangle indices of the 6x6 diagonal
 BARO_FIELDS = (1 << 9) | (1 << 11) | (1 << 12)
+ONE_G = 9.80665                              # PX4 CONSTANTS_ONE_G (SCALED_IMU accel in mG)
 PX4_TIMESYNC_MAX_RTT_US = 10000              # PX4 ignores timesync samples with a longer round trip
 
 
@@ -154,6 +155,57 @@ def imu_sample(msg, local_time_us):
     return sample
 
 
+class AccelBiasRestorer(object):
+    """EKF2's accelerometer bias estimate, put back onto HIGHRES_IMU.
+
+    PX4's HIGHRES_IMU subtracts EKF2's current bias estimates (``estimator_sensor_bias``); the accelerometer bias
+    moves by tenths of m/s^2 within seconds in flight (more after an EKF2 source switch), which a visual-inertial
+    filter would take for motion. SCALED_IMU carries the same ``vehicle_imu`` sample without the subtraction, but in
+    whole mG and ms. Their difference for the same sample is EKF2's bias plus quantization; its exponential mean over
+    ``tau_s`` (PX4 time) is added back to every HIGHRES_IMU acceleration. MAVLink has no message with the bias itself."""
+
+    def __init__(self, tau_s=0.5, window_ms=10):
+        self.tau_s = float(tau_s)
+        self.window_ms = int(window_ms)
+        self.pending = None         # newest HIGHRES_IMU not yet paired: (sample time us, accel FRD as sent)
+        self.bias = None            # FRD m/s^2
+        self.last_us = None
+        self.paired = self.unpaired = 0
+        self.lag_ms = {}            # SCALED_IMU stamp minus HIGHRES_IMU sample time, ms -> count
+
+    def restore(self, fc_time_us, accel_frd):
+        """HIGHRES_IMU acceleration (FRD) with the newest bias estimate added back (unchanged before the first pair).
+        PX4 sends the SCALED_IMU of the same ``vehicle_imu`` sample right after it, in the same stream pass;
+        ``on_scaled`` pairs them then."""
+        if self.pending is not None:
+            self.unpaired += 1
+        self.pending = (int(fc_time_us), tuple(accel_frd))
+        if self.bias is None:
+            return tuple(accel_frd)
+        return tuple(a + b for a, b in zip(accel_frd, self.bias))
+
+    def on_scaled(self, msg):
+        if self.pending is None:
+            return
+        time_us, highres = self.pending
+        lag_ms = int(msg.time_boot_ms) - time_us // 1000   # SCALED_IMU: publication time, HIGHRES_IMU: sample time
+        if not 0 <= lag_ms <= self.window_ms:
+            return
+        self.pending = None
+        self.paired += 1
+        self.lag_ms[lag_ms] = self.lag_ms.get(lag_ms, 0) + 1
+        scaled = (msg.xacc * ONE_G / 1000., msg.yacc * ONE_G / 1000., msg.zacc * ONE_G / 1000.)
+        diff = [a - b for a, b in zip(scaled, highres)]
+        if self.bias is None:
+            self.bias = diff
+        else:
+            # pairs come in sample order; a lost or repeated sample must not stop the mean (step 1-100 ms)
+            dt = (time_us - self.last_us) / 1e6 if self.last_us is not None else 0.004
+            k = 1. - math.exp(-min(max(dt, 0.001), 0.1) / self.tau_s)
+            self.bias = [b + k * (d - b) for b, d in zip(self.bias, diff)]
+        self.last_us = time_us
+
+
 class StreamStats(object):
     """Rate, gaps and jitter of a timestamped stream (FC sample times, microseconds)."""
 
@@ -211,16 +263,29 @@ class Px4Link(object):
     """One MAVLink connection to PX4 (``device``: serial path or a pymavlink UDP URL such as ``udpin:0.0.0.0:14540``)."""
 
     def __init__(self, device, baud=921600, source_system=1, source_component=191, timesync_window=50,
-                 imu_time='companion'):
+                 imu_time='companion', clock_us=None):
         """``imu_time``: 'companion' converts HIGHRES_IMU sample times to the companion clock (needs TIMESYNC);
-        'fc' keeps PX4's own clock (PX4 SITL in lockstep, whose clock is the simulation time of the camera stamps)."""
+        'fc' keeps PX4's own clock (PX4 SITL in lockstep, whose clock is the simulation time of the camera stamps).
+        ``clock_us``: the companion clock answered in TIMESYNC (default: this computer's monotonic clock). PX4 SITL in
+        lockstep runs at the simulation rate, which PX4's offset-only TIMESYNC filter cannot follow; there the
+        companion answers with its estimate of PX4's clock, so that PX4's offset stays near zero and ODOMETRY stamped
+        in PX4's clock passes unchanged."""
         if imu_time not in ('companion', 'fc'):
             raise ValueError('imu_time must be companion or fc')
         self.imu_time = imu_time
+        self.clock_us = clock_us or local_us
+        self.accel_bias = AccelBiasRestorer()   # needs SCALED_IMU at the HIGHRES_IMU rate (see set_message_interval)
         from pymavlink import mavutil
         self.mavutil = mavutil
         self.mav = mavutil.mavlink_connection(device, baud=baud, source_system=source_system,
                                               source_component=source_component, autoreconnect=True)
+        port = getattr(self.mav, 'port', None)
+        if hasattr(port, 'setsockopt'):   # UDP: room for seconds of 250 Hz IMU while the reader thread waits
+            import socket
+            try:
+                port.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
+            except OSError:
+                pass
         self.timesync = TimesyncEstimator(window=timesync_window)
         self.pending_timesync = {}      # ts1 ns -> sent
         self.fc_timesync_answered = 0
@@ -243,7 +308,10 @@ class Px4Link(object):
 
     # -- timesync --
     def send_timesync_request(self):
-        now_ns = local_us() * 1000
+        now = self.clock_us()
+        if not now:            # the companion clock is not known yet (SITL: before the first HIGHRES_IMU)
+            return
+        now_ns = int(now) * 1000
         self.pending_timesync[now_ns] = True
         if len(self.pending_timesync) > 200:
             for key in sorted(self.pending_timesync)[:-100]:
@@ -251,7 +319,10 @@ class Px4Link(object):
         self.mav.mav.timesync_send(0, now_ns)
 
     def _on_timesync(self, msg):
-        now_ns = local_us() * 1000
+        now = self.clock_us()
+        if not now:
+            return
+        now_ns = int(now) * 1000
         if msg.tc1 == 0:                       # PX4 asks: answer with the companion time
             self.mav.mav.timesync_send(now_ns, msg.ts1)
             self.fc_timesync_answered += 1
@@ -272,6 +343,9 @@ class Px4Link(object):
             self.imu_without_sync += 1
             return
         sample = imu_sample(msg, local)
+        sample['accel_frd_px4'] = sample['accel_frd']
+        sample['accel_frd'] = self.accel_bias.restore(int(msg.time_usec), sample['accel_frd'])
+        sample['accel_bias_frd'] = tuple(self.accel_bias.bias) if self.accel_bias.bias is not None else None
         for handler in self.imu_handlers:
             handler(sample)
 
@@ -294,6 +368,8 @@ class Px4Link(object):
                 self._on_timesync(msg)
             elif kind == 'HIGHRES_IMU':
                 self._on_highres_imu(msg)
+            elif kind == 'SCALED_IMU':
+                self.accel_bias.on_scaled(msg)
             elif handler is not None:
                 handler(msg)
             msg = self.mav.recv_match(blocking=False)

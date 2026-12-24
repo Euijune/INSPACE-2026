@@ -1,5 +1,7 @@
 # Closed-loop flights on the Jetson Xavier NX
 
+> **Not yet ported to MAVLink.** This 2D-rigid REGAIN closed loop still forwards the Gazebo IMU over the desktop link and publishes the external vision to PX4 over uXRCE-DDS, which the launcher no longer starts (MAVLink only since 2026-12-24). Port it like `geovins/board_flight.py` (board process owns the PX4 link and runs `sim/mission/px4_supervisor.py`) before flying it again; GeoVINS† (`docs/geovins.md`) is the InSpace default.
+
 A closed-loop flight puts the REGAIN estimator on the Jetson Xavier NX of the real S500 and lets PX4 fly a simulated route on its output. The desktop runs Gazebo and PX4 SITL (`docs/simulation.md`); the board runs the estimator, the native filter and the matchers. The two are joined by a wired Ethernet link: the desktop streams the camera as C270-style JPEG frames and every IMU sample to the board, and the board returns its external-vision estimate, which the desktop publishes to PX4. During ROUTE EKF2 has no GNSS, so the vehicle navigates on the board's estimate alone.
 
 ## Flight procedure

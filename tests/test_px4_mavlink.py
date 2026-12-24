@@ -68,3 +68,23 @@ def test_stream_stats_counts_gaps():
     s = stats.summary()
     assert s['gaps_over_1_5x'] == 1 and s['missing_estimate'] == 3 and s['duplicates'] == 1
     assert abs(s['rate_hz'] - 999 / (s['span_s'])) < 1e-9
+
+
+def test_accel_bias_restorer_adds_back_ekf2_bias():
+    from regain.px4_mavlink import AccelBiasRestorer, ONE_G
+
+    class Scaled(object):
+        def __init__(self, ms, acc):
+            self.time_boot_ms = ms
+            self.xacc, self.yacc, self.zacc = (int(a * 1000. / ONE_G) for a in acc)
+
+    r = AccelBiasRestorer(tau_s=0.05)
+    true = (0.2, -0.1, -9.81)
+    bias = (0.3, -0.2, 0.0)       # EKF2's estimate, subtracted in HIGHRES_IMU
+    out = None
+    for k in range(250):
+        t_us = 1000000 + 4000 * k
+        out = r.restore(t_us, tuple(a - b for a, b in zip(true, bias)))
+        r.on_scaled(Scaled(t_us // 1000 + 1, true))      # sent right after, stamped at publication
+    assert r.paired == 250 and r.unpaired == 0
+    assert all(abs(o - a) < 0.01 for o, a in zip(out, true))

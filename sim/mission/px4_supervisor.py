@@ -53,6 +53,7 @@ LANDING_CLEANUP_S = 260.
 MISSION_ALTITUDE_COMMANDS = (16, 17)  # MAV_CMD_NAV_WAYPOINT, MAV_CMD_NAV_LOITER_UNLIM
 HEALTH_MAX_AGE_S = 0.15               # newest estimator state no older than this for the handover
 EV_FOLLOW_M = 1.0
+EV_FRESH_S = 0.5                      # the newest external vision sent to PX4 is at most this old
 GNSS_FOLLOW_M = 5.0
 FOLLOW_S = 1.0
 EV_CTRL_FLAGS = ((1, 'cs_ev_pos'), (2, 'cs_ev_hgt'), (4, 'cs_ev_vel'), (8, 'cs_ev_yaw'))
@@ -570,6 +571,8 @@ class MissionSupervisor(object):
         ev = self.io.latest_ev()
         if ev is None or self.state.local is None or not self.state.flag(EST_POS_HORIZ_REL):
             return False
+        if not 0 <= self.sim() - ev[0] / 1e6 <= EV_FRESH_S:
+            return False
         return math.hypot(self.state.local[1] - ev[1], self.state.local[2] - ev[2]) <= EV_FOLLOW_M
 
     def route_handover(self, state, now, sim):
@@ -584,8 +587,10 @@ class MissionSupervisor(object):
         if not self.request_params(self.route_params, now):
             return False
         self.route_switch.setdefault('params_confirmed_sim_s', sim)
-        followed = self.ev_follow.update(ready and self.ev_followed(), sim)
-        if not followed:
+        # PX4 follows the external vision for FOLLOW_S without a break; the estimator is ready at the switch itself
+        # (its newest state is fresh only between outputs, as in the hold).
+        followed = self.ev_follow.update(self.ev_followed(), sim)
+        if not (followed and ready):
             return False
         if 'ev_fused_sim_s' not in self.route_switch:
             self.route_switch.update(ev_fused_sim_s=sim)

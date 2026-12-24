@@ -51,7 +51,8 @@ from geovins import config  # noqa: E402
 
 
 class SimClock(object):
-    """Board estimate of the desktop simulation clock (newest IMU send stamp of the last 0.1 s, advanced locally)."""
+    """Board estimate of PX4's clock, the simulation time in SITL lockstep (newest HIGHRES_IMU sample time of the last
+    0.1 s, advanced by the board's monotonic clock)."""
 
     def __init__(self, window_s=0.1):
         self.lock = threading.Lock()
@@ -223,9 +224,12 @@ def run(flight, out, device):
     supervisor_module, sup_opt = supervisor_options(flight, out)
     from regain_sim.mission_transport import NativeMissionTransport
     # One identity on the link: the mission protocol answers the sender's ids (those of the mission transport).
+    imu_time = px4_settings.get('imu_time', 'fc')
+    # SITL (imu_time 'fc'): the board clock answered in TIMESYNC is its estimate of PX4's (lockstep) clock.
     px4 = Px4Link('udpin:0.0.0.0:{}'.format(int(px4_settings['board_port'])),
                   source_system=NativeMissionTransport.SOURCE_SYSTEM,
-                  source_component=NativeMissionTransport.SOURCE_COMPONENT, imu_time=px4_settings.get('imu_time', 'fc'))
+                  source_component=NativeMissionTransport.SOURCE_COMPONENT, imu_time=imu_time,
+                  clock_us=clock if imu_time == 'fc' else None)
     link_lock = threading.Lock()
     raw_write = px4.mav.write
 
@@ -264,7 +268,8 @@ def run(flight, out, device):
         if io.published is not None and stamp <= io.published[0]:
             counts['ev_dropped_order'] += 1
             return
-        capture_local = px4.timesync.fc_to_local_us(stamp) if px4.imu_time == 'fc' else stamp
+        # SITL: the TIMESYNC clock is PX4's own, so the capture time goes out as it is.
+        capture_local = stamp if px4.imu_time == 'fc' else px4.timesync.fc_to_local_us(stamp)
         if capture_local is None:
             counts['ev_without_timesync'] += 1
             capture_local = local_us()
@@ -283,12 +288,15 @@ def run(flight, out, device):
     px4_now = [0]
 
     imu_log = (out / 'imu.csv').open('x', buffering=1 << 16)
-    imu_log.write('fc_time_us,gx,gy,gz,ax,ay,az\n')   # body FLU, as fed to the filter
+    # body FLU as fed to the filter; bias_*: EKF2's accelerometer bias put back onto HIGHRES_IMU (FRD)
+    imu_log.write('fc_time_us,gx,gy,gz,ax,ay,az,bias_x,bias_y,bias_z\n')
 
     def on_imu(sample):
         imu_stats.add(sample['fc_time_us'])
         flu = imu_flu(sample)
-        imu_log.write('{},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g}\n'.format(sample['fc_time_us'], *flu[1:]))
+        bias = sample['accel_bias_frd'] or (float('nan'),) * 3
+        imu_log.write('{},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},{:.4g},{:.4g},{:.4g}\n'.format(
+            sample['fc_time_us'], *(list(flu[1:]) + list(bias))))
         px4_now[0] = max(px4_now[0], sample['fc_time_us'])
         clock.sync(sample['fc_time_us'])
         host.on_imu(flu)
@@ -424,8 +432,9 @@ def run(flight, out, device):
             if now >= next_streams and (streams_until is None or now < streams_until):
                 for message_name, rate in sorted(supervisor_module.STREAMS.items()):
                     px4.set_message_interval(getattr(px4.mavutil.mavlink, 'MAVLINK_MSG_ID_' + message_name), rate)
-                px4.set_message_interval(px4.mavutil.mavlink.MAVLINK_MSG_ID_HIGHRES_IMU,
-                                         float(px4_settings['imu_rate_hz']))
+                for imu_message in ('HIGHRES_IMU', 'SCALED_IMU'):
+                    px4.set_message_interval(getattr(px4.mavutil.mavlink, 'MAVLINK_MSG_ID_' + imu_message),
+                                             float(px4_settings['imu_rate_hz']))
                 next_streams = now + 2.
             if now >= next_tick:
                 supervisor.tick()
@@ -460,7 +469,13 @@ def run(flight, out, device):
                    device=device, wall_s=time.monotonic() - wall0, matcher=info, link=counts,
                    px4_link=dict(imu=imu_stats.summary(), timesync=px4.timesync.summary(),
                                  fc_timesync_requests_answered=px4.fc_timesync_answered,
-                                 imu_without_timesync=px4.imu_without_sync, messages=dict(px4.counts)),
+                                 imu_without_timesync=px4.imu_without_sync, messages=dict(px4.counts),
+                                 accel_bias_restore=dict(paired=px4.accel_bias.paired,
+                                                         unpaired=px4.accel_bias.unpaired,
+                                                         scaled_lag_ms=px4.accel_bias.lag_ms),
+                                 # MAVLink sequence gaps: packets PX4 sent that the board never received
+                                 packets_received=int(getattr(px4.mav, 'mav_count', 0)),
+                                 packets_lost=int(getattr(px4.mav, 'mav_loss', 0))),
                    real_time_factor=clock.real_time_factor(), max_output_age_ms=settings['output_max_age_ms'],
                    imu=dict(host.intake.stats(), fed_to_filter=host.fed), host=host.counts,
                    initialized_sim_us=host.initialized_us, link_errors=errors, failed=host.failed, error=host.error,

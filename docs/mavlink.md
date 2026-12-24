@@ -44,21 +44,31 @@ Measured on PX4 SITL 1.17.0 + SIH (2026-12-22):
 | PX4 converts the odometry time | after about 50–60 s (500 answers); before that `timestamp_sample` = arrival time |
 | After convergence | `timestamp_sample` 17–33 ms after the true capture time: PX4's filter lags the 1.8 % lockstep clock rate. A flight controller's crystal differs by ppm, so this lag should vanish there (to be measured on the FC). |
 
-## Removing uXRCE-DDS (next step)
+## Closed-loop flight structure (SITL, as on the drone)
 
-| File | Uses today (DDS) | MAVLink replacement |
+| Computer | Runs | PX4 link |
 |---|---|---|
-| `sim/mission/supervisor.py` | `vehicle_status_v1` (arming, nav state, failsafe) | `HEARTBEAT` (armed bit, PX4 custom mode), `CURRENT_MODE`; failsafe from the mode change and `SYS_STATUS`/`STATUSTEXT` |
-| | `vehicle_local_position_v1` (validity, heading, EKF origin, reset counters and deltas) | `LOCAL_POSITION_NED`, `ATTITUDE` (yaw), `GPS_GLOBAL_ORIGIN` (request with `MAV_CMD_REQUEST_MESSAGE`), validity from `ESTIMATOR_STATUS.flags`; resets from `ODOMETRY.reset_counter` (PX4 out) and the position step |
-| | `vehicle_global_position` (known start, launch altitude) | `GLOBAL_POSITION_INT` (+ `ATTITUDE` yaw); sample time from `time_boot_ms` via the link's offset |
-| | `vehicle_odometry` | PX4's `ODOMETRY` out (30 Hz in Onboard mode) |
-| | `vehicle_land_detected` | `EXTENDED_SYS_STATE.landed_state` |
-| | `estimator_status_flags` (`cs_ev_*`, `cs_gnss_pos`: handover and landing checks) | No MAVLink equivalent: confirm the EKF2 parameters with `PARAM_VALUE` (already done), then check that PX4's position follows the sent external vision (`LOCAL_POSITION_NED` against the last `ODOMETRY`) and `ESTIMATOR_STATUS` flags/test ratios; `listener estimator_status_flags` over the shell for development only |
-| `drivers/closedloop/relay.py`, `geovins/relay.py` | publish `VehicleOdometry` on `/fmu/in/vehicle_visual_odometry` | `Px4Link.send_odometry()`; the relay keeps answering `TIMESYNC` from the start of the flight |
-| Board estimator input (SITL) | Gazebo IMU over the desktop link | `HIGHRES_IMU` from PX4 through the link: FRD body frame and EKF2 bias already removed; the camera–IMU extrinsics (`T_cam_imu`) must refer to the FC's body frame |
-| `sim/gnss/gnss_bridge.py` | logs `vehicle_gps_position`, `estimator_status_flags` | `GPS_RAW_INT`, `ESTIMATOR_STATUS` |
-| `sim/launch/record_truth.py` | `vehicle_land_detected` for touchdown | `EXTENDED_SYS_STATE` |
-| `sim/launch/launch_route.py`, `configs/sim/px4.json` (`xrce_agent_port`), `scripts/build_sim.sh` (`--with-agent`, px4_msgs), `sim/launch/env.sh` (`PX4_MSGS_PREFIX`), `sim/ros2_ws/.../topics.py` (`PX4_VISUAL_ODOMETRY`), smoke and campaign scripts (`XRCE_AGENT`) | start the agent, build px4_msgs | remove; PX4's `uxrce_dds_client` can stay unused |
-| One serial port on the vehicle | — | the supervisor and the estimator share the one TELEM2 link: run both in one process on the Xavier, or route the link (e.g. mavlink-router) |
+| Xavier NX | `geovins/board_flight.py`: estimator host, matchers, mission supervisor (`sim/mission/px4_supervisor.py`), one MAVLink link | UDP `udpin:0.0.0.0:14591` to PX4 SITL now, TELEM2 (`MAV_1_MODE` 8, External Vision) on the FC later |
+| Desktop | Gazebo, PX4 SITL, GNSS bridge (`HIL_GPS` on 14580), truth and Gazebo IMU recorder (scoring only), camera frame sender (TCP, C270 stand-in) | PX4 SITL opens `mavlink start -x -u 14590 -r 4000000 -m extvision -o 14591 -t <board>` (added to the flight's `px4-rc.mavlink` by the launcher) |
+
+No uXRCE-DDS anywhere: the launcher starts no agent and comments PX4's `uxrce_dds_client start` out of the flight rootfs; px4_msgs is no longer a dependency of `regain_sim`. No truth reaches the board.
+
+**Board link.** The supervisor and the estimator share the link (`NativeMissionTransport(connection=...)` with `feed()`); the link uses the transport's ids (254/190) because PX4's mission protocol answers the sender. Streams requested at runtime: `HIGHRES_IMU` and `SCALED_IMU` 250 Hz, `LOCAL_POSITION_NED` 30, `GLOBAL_POSITION_INT` and `ATTITUDE` 20, `EXTENDED_SYS_STATE`, `ESTIMATOR_STATUS`, `GPS_RAW_INT` 5, `GPS_GLOBAL_ORIGIN`, `HOME_POSITION` 1 Hz (`IMU_INTEG_RATE` 250 for these flights).
+
+**IMU.** `HIGHRES_IMU` is `vehicle_imu` (the mean of the newest two Gazebo samples at `IMU_INTEG_RATE` 250) in body FRD with EKF2's bias estimates subtracted. The gyro bias is steady, but the accelerometer bias estimate moves by 0.1–0.4 m/s² within seconds in flight, more after a source switch, and a visual-inertial filter would read it as motion. `SCALED_IMU` carries the same sample without the subtraction (whole mG, ms); `AccelBiasRestorer` pairs the two (SCALED_IMU follows its HIGHRES_IMU in the same stream pass), smooths the difference over 0.5 s and adds it back. MAVLink has no message with EKF2's biases. The filter gets FLU (x, −y, −z) as `T_cam_imu` expects.
+
+**Clock.** PX4 SITL in lockstep runs at the simulation rate, which PX4's offset-only TIMESYNC filter cannot follow against a wall clock (`ODOMETRY` then arrives with wrong sample times and EKF2 drops the external vision). In SITL the board therefore answers TIMESYNC with its estimate of PX4's clock (the newest `HIGHRES_IMU` time advanced by its monotonic clock) and stamps `ODOMETRY` with the capture time in PX4's clock. On the flight controller the board's monotonic clock is used (`imu_time` `companion`).
+
+**EKF2 source switches without `estimator_status_flags`.** MAVLink has no per-source fusion flags. The supervisor confirms each switch with the `PARAM_VALUE` echo of every changed parameter and then:
+
+| Switch | Confirmation |
+|---|---|
+| WARMUP (GNSS ready) | `GPS_RAW_INT` 3D fix; `ESTIMATOR_STATUS` attitude, velocity, relative and absolute horizontal and absolute vertical position valid (`CONST_POS_MODE` is ignored: PX4 sets it whenever the vehicle is at rest); `GLOBAL_POSITION_INT` within max(5 m, 3 eph) of the fix; `GPS_GLOBAL_ORIGIN` at the launch point (requested with `MAV_CMD_REQUEST_MESSAGE`, PX4 streams it only on change) |
+| ROUTE_HANDOVER (external vision) | `EKF2_GPS_CTRL` 0, `EKF2_EV_CTRL` 13, `EKF2_HGT_REF` 0 echoed; `LOCAL_POSITION_NED` within 1 m of the newest `ODOMETRY` sent (at most 0.5 s old) for 1 s without a break; estimator ready at the switch |
+| LAND_EV_WARMUP (GNSS back) | `EKF2_GPS_CTRL` 3, `EKF2_EV_CTRL` 12, `EKF2_HGT_REF` 1 echoed; GNSS agreement as in WARMUP for 1 s |
+
+EKF2's position and height resets and its source flags are read after the flight from PX4's flight log (`geovins/score.py`, pyulog in `build/sim/python`).
+
+Landing detection uses `EXTENDED_SYS_STATE.landed_state` and the armed bit of `HEARTBEAT`; navigation states come from the PX4 custom mode in `HEARTBEAT` (`px4_nav_state`), failsafe from `MAV_STATE_CRITICAL`.
 
 Board: `pymavlink` 2.4.43 (with `future` 1.0.0 and `lxml` 5.2.0) is installed in `/data/regain_runtime/env36`; import it with `scripts/board/env.sh` sourced (`OPENBLAS_CORETYPE=ARMV8`).

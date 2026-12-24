@@ -178,7 +178,7 @@ class NativeMissionTransport:
         """Request a read-only PARAM_VALUE reply from the discovered vehicle."""
         target_system, target_component = self._require_target()
         param_id = str(name)
-        if not param_id or len(param_id) > _PARAM_ID_MAX_LENGTH or not param_id.isascii():
+        if not param_id or len(param_id) > _PARAM_ID_MAX_LENGTH or not all(ord(c) < 128 for c in param_id):
             raise ValueError("parameter id must be 1-16 ASCII characters")
         self._connection.mav.param_request_read_send(
             target_system, target_component, param_id.encode("ascii"), -1)
@@ -187,7 +187,7 @@ class NativeMissionTransport:
         """Request one PX4 integer parameter change; PX4 answers with PARAM_VALUE."""
         target_system, target_component = self._require_target()
         param_id = str(name)
-        if not param_id or len(param_id) > _PARAM_ID_MAX_LENGTH or not param_id.isascii():
+        if not param_id or len(param_id) > _PARAM_ID_MAX_LENGTH or not all(ord(c) < 128 for c in param_id):
             raise ValueError("parameter id must be 1-16 ASCII characters")
         self._connection.mav.param_set_send(
             target_system,
@@ -201,7 +201,7 @@ class NativeMissionTransport:
         """Request one PX4 float (REAL32) parameter change; PX4 answers with PARAM_VALUE."""
         target_system, target_component = self._require_target()
         param_id = str(name)
-        if not param_id or len(param_id) > _PARAM_ID_MAX_LENGTH or not param_id.isascii():
+        if not param_id or len(param_id) > _PARAM_ID_MAX_LENGTH or not all(ord(c) < 128 for c in param_id):
             raise ValueError("parameter id must be 1-16 ASCII characters")
         number = float(value)
         if not math.isfinite(number):

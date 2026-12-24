@@ -36,10 +36,9 @@ Two flight modes use the same procedure:
    An existing tree with the same patch can be reused with `PX4_ROOT` (and `PX4_BUILD` if its build folder has another name).
 3. Build the ROS 2 package, the Gazebo plugin and the Python dependencies into `build/`:
    ```bash
-   scripts/build_sim.sh                 # also builds px4_msgs v1.17.0 into build/ros2
-   scripts/build_sim.sh --with-agent    # additionally builds Micro-XRCE-DDS-Agent v3.0.1
+   scripts/build_sim.sh                 # ROS 2 package, Gazebo plugin, pymavlink and pyulog into build/
    ```
-   Without `--with-agent`, give an existing agent binary with `XRCE_AGENT=/path/to/MicroXRCEAgent`. `--px4-msgs-prefix DIR` reuses an existing px4_msgs install instead of building it. Versions are listed in `third_party/VERSIONS.md`.
+   PX4 talks to the flight over MAVLink only: no Micro-XRCE-DDS-Agent, and the launcher removes PX4's `uxrce_dds_client` from each flight's rootfs. (`--with-agent` and px4_msgs are only needed by the not yet ported 2D-rigid REGAIN closed loop, `docs/closedloop.md`.) Versions are listed in `third_party/VERSIONS.md`.
 4. In every shell that runs a flight: `source sim/launch/env.sh`. It also puts the ROS 2 Python interpreter first on `PATH`, so a conda environment does not shadow it.
 
 ## Running a flight
@@ -106,10 +105,7 @@ Inputs available to the estimator:
 | `/regain/mission/events` | mission events (JSON strings; QoS reliable, transient local, depth 256) |
 | `/regain/mission/known_start` | EKF2 hold-start point, published once (JSON; transient local, depth 1) |
 
-Outputs required in a closed-loop flight:
-
-- `px4_msgs/VehicleOdometry` on `/fmu/in/vehicle_visual_odometry`: position, velocity and attitude in PX4's external-vision frame with their covariances (EKF2 uses the reported covariance, 200 ms fusion horizon).
-- `std_msgs/String` on `/regain/estimator/health`: a JSON object. ROUTE starts only while the latest message has `"geographic_initialized": true`, `"ready": true`, `"accepted": true` and `"timestamp_sample_us"` (simulation µs) no older than 150 ms, received within the last 0.5 s, and EKF2 still fuses GNSS. The hold ends with `map_initialization_timeout` if this does not happen within the initialization budget.
+A closed-loop flight mirrors the real drone: the estimator's computer owns one MAVLink link to PX4 and runs the mission supervisor (`sim/mission/px4_supervisor.py`) beside the estimator, in one process (`geovins/board_flight.py`; details in `docs/mavlink.md`). The launcher opens a PX4 External Vision MAVLink instance towards it (`estimator_ready.json` → `px4_mavlink`). Only the camera frames come from the desktop. The supervisor switches EKF2 to external vision once the estimator reports an initialized, ready and accepted estimate whose newest state is at most 150 ms old, PX4 echoes the new EKF2 parameters (`PARAM_VALUE`) and PX4's `LOCAL_POSITION_NED` stays within 1 m of the newest external vision sent for 1 s. The hold ends with `map_initialization_timeout` if this does not happen within the initialization budget. Recording flights run the same supervisor on the desktop (`px4_supervisor.py`, PX4's GCS link UDP 18570).
 
 `/nav/ground_truth` exists only for scoring and the GNSS model and must not be used by an estimator.
 
