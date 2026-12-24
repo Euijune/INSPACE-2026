@@ -136,6 +136,13 @@ def pressure_pa(abs_pressure):
     return value * 100. if value < 2000. else value
 
 
+def imu_flu(sample):
+    """[t_s, gx, gy, gz, ax, ay, az] in the body FLU frame (the frame of the Gazebo IMU and of T_cam_imu) from an
+    ``imu_sample`` dict (FRD, PX4's HIGHRES_IMU: bias-corrected, integrated over IMU_INTEG_RATE)."""
+    g, a = sample['gyro_frd'], sample['accel_frd']
+    return [sample['time_us'] / 1e6, g[0], -g[1], -g[2], a[0], -a[1], -a[2]]
+
+
 def imu_sample(msg, local_time_us):
     """One HIGHRES_IMU message as a sample dict; ``local_time_us`` is its FC sample time in the companion clock."""
     sample = dict(fc_time_us=int(msg.time_usec), time_us=local_time_us,
@@ -203,7 +210,13 @@ def odometry_fields(ev, time_usec):
 class Px4Link(object):
     """One MAVLink connection to PX4 (``device``: serial path or a pymavlink UDP URL such as ``udpin:0.0.0.0:14540``)."""
 
-    def __init__(self, device, baud=921600, source_system=1, source_component=191, timesync_window=50):
+    def __init__(self, device, baud=921600, source_system=1, source_component=191, timesync_window=50,
+                 imu_time='companion'):
+        """``imu_time``: 'companion' converts HIGHRES_IMU sample times to the companion clock (needs TIMESYNC);
+        'fc' keeps PX4's own clock (PX4 SITL in lockstep, whose clock is the simulation time of the camera stamps)."""
+        if imu_time not in ('companion', 'fc'):
+            raise ValueError('imu_time must be companion or fc')
+        self.imu_time = imu_time
         from pymavlink import mavutil
         self.mavutil = mavutil
         self.mav = mavutil.mavlink_connection(device, baud=baud, source_system=source_system,
@@ -251,7 +264,10 @@ class Px4Link(object):
         self.imu_handlers.append(handler)
 
     def _on_highres_imu(self, msg):
-        local = self.timesync.fc_to_local_us(int(msg.time_usec))
+        if self.imu_time == 'fc':
+            local = int(msg.time_usec)
+        else:
+            local = self.timesync.fc_to_local_us(int(msg.time_usec))
         if local is None:
             self.imu_without_sync += 1
             return

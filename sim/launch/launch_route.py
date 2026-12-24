@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """Fly one route in Gazebo Harmonic with PX4 SITL and hand ROUTE to a pluggable route estimator.
 
-The launcher starts, in this order: the route estimator (if any) and waits for its readiness marker,
-Micro-XRCE-DDS-Agent, Gazebo (headless), the ros_gz bridges (clock, camera, ground truth, IMU), the GNSS
-bridge, the sensor recorders, the mission supervisor and PX4. It returns when the supervisor writes
-``RUN_DIR/mission/mission_result.json`` and then stops every process it started.
+PX4 talks to the rest of the flight over MAVLink only (no uXRCE-DDS). The launcher starts, in this order: the route
+estimator (if any) and waits for its readiness marker, Gazebo (headless), the ros_gz bridges (clock, camera, ground
+truth, IMU), the GNSS bridge (MAVLink HIL_GPS), the sensor recorders, the desktop mission supervisor (recording
+flights) and PX4. It returns when ``RUN_DIR/mission/mission_result.json`` appears and then stops every process it
+started.
 
 Route estimator contract (``--route-estimator EXE``):
-  * started as ``EXE RUN_DIR`` before the simulator, with ROS_DOMAIN_ID and GZ_PARTITION of the flight;
+  * started as ``EXE RUN_DIR`` before the simulator, with ROS_DOMAIN_ID and GZ_PARTITION of the flight; the
+    supervisor's arguments are already in ``RUN_DIR/mission/supervisor_arguments.json``;
   * must write ``RUN_DIR/estimator_ready.json`` when it is ready for sensor data (``--estimator-ready-timeout-s``);
-  * may read ``RUN_DIR/mission/{environment_resolution,flight}.json`` and the ROS topics in
-    ``regain_sim.topics`` (camera, IMU, mission events, the EKF2 hold-start seed);
-  * in a closed-loop flight it publishes ``px4_msgs/VehicleOdometry`` on /fmu/in/vehicle_visual_odometry and a
-    JSON health message on /regain/estimator/health; ROUTE starts once a fresh health message reports
-    ``geographic_initialized``, ``ready`` and ``accepted`` and EKF2 fuses the external vision;
+  * may read ``RUN_DIR/mission/{environment_resolution,flight}.json`` and the camera topic of ``regain_sim.topics``;
+  * a closed-loop estimator owns the mission (``"mission_supervisor": "estimator"`` in the marker): it runs
+    ``sim/mission/px4_supervisor.py`` beside the estimator on its own MAVLink link to PX4, which the marker's
+    ``"px4_mavlink": {"host", "remote_port", "local_port", "imu_rate_hz"}`` asks the launcher to open (an External
+    Vision instance, as MAV_1_MODE 8 on TELEM2 of the flight controller). It writes ``mission/mission_result.json``
+    and, after an abort, ``mission/landing_cleanup.json``;
   * receives SIGINT when the mission ends and has 70 s to finish its own outputs.
 
 Sensor recorder contract (``--sensor-recorder EXE``, repeatable): started as ``EXE RUN_DIR SCORE_DIR`` and
@@ -99,15 +102,30 @@ def build_rootfs(rootfs, px4_build, px4_root, airframes):
         (frames / name).symlink_to(path)
     if (px4_root / "test_data").is_dir():
         (rootfs / "test_data").symlink_to(px4_root / "test_data")
+    # MAVLink only: PX4 SITL would start the uXRCE-DDS client unconditionally.
+    rcs = posix / "rcS"
+    lines = rcs.read_text().splitlines()
+    dds = [i for i, line in enumerate(lines) if line.strip().startswith("uxrce_dds_client start")]
+    if len(dds) != 1:
+        raise RuntimeError(f"expected one uxrce_dds_client start line in {rcs}")
+    lines[dds[0]] = "# uxrce_dds_client disabled by sim/launch/launch_route.py (MAVLink only)"
+    rcs.unlink()
+    rcs.write_text("\n".join(lines) + "\n")
+    rcs.chmod(0o755)
 
 
-def find_agent(option):
-    candidates = [option, os.environ.get("XRCE_AGENT"), ROOT / "build/sim/micro_xrce_agent/bin/MicroXRCEAgent",
-                  shutil.which("MicroXRCEAgent")]
-    for candidate in candidates:
-        if candidate and Path(candidate).is_file():
-            return Path(candidate).resolve()
-    raise FileNotFoundError("MicroXRCEAgent not found: pass --xrce-agent or set XRCE_AGENT")
+def add_companion_link(rootfs, link):
+    """PX4 SITL MAVLink instance to the companion computer: External Vision mode (HIGHRES_IMU unlimited, TIMESYNC,
+    LOCAL_POSITION_NED, ATTITUDE, ...; ODOMETRY received), appended to px4-rc.mavlink of this flight's rootfs."""
+    script = rootfs / "etc/init.d-posix/px4-rc.mavlink"
+    text = script.read_text()
+    script.unlink()
+    host = str(link["host"])
+    if not all(part.isdigit() for part in host.split(".")) or host.count(".") != 3:
+        raise ValueError(f"companion host must be an IPv4 address: {host}")
+    script.write_text(text.rstrip("\n") + "\n\n# Companion computer link (REGAIN: estimator and mission supervisor)\n"
+                      f"mavlink start -x -u {int(link['local_port'])} -r 4000000 -m extvision "
+                      f"-o {int(link['remote_port'])} -t {host}\n")
 
 
 def route_settings(opt):
@@ -144,7 +162,6 @@ def run(opt):
     px4_build = Path(opt.px4_build or os.environ.get("PX4_BUILD") or px4_root / "build/px4_sitl_default").expanduser()
     if not (px4_build / "bin/px4").is_file():
         raise SystemExit(f"PX4 SITL binary not found in {px4_build}: pass --px4-build or set PX4_BUILD")
-    agent = find_agent(opt.xrce_agent)
     px4_config = ROOT / "configs/sim/px4.json"
     px4 = json.loads(px4_config.read_text())
     from ament_index_python.packages import get_package_share_directory
@@ -204,7 +221,6 @@ def run(opt):
                GZ_SIM_SYSTEM_PLUGIN_PATH=os.pathsep.join(map(str, (ROOT / "build/sim/gz_plugins",
                                                                    px4_build / "src/modules/simulation/gz_plugins"))),
                GZ_SIM_SERVER_CONFIG_PATH=str(px4_root / "src/modules/simulation/gz_bridge/server.config"),
-               LD_LIBRARY_PATH=os.pathsep.join((str(agent.parent.parent / "lib"), env.get("LD_LIBRARY_PATH", ""))),
                REGAIN_CAMERA_GIMBAL="0")
     spawn_pose = (*resolution.spawn_enu_m, 0, 0, resolution.initial_yaw_enu_rad)
     px4_env = dict(env, PX4_SYS_AUTOSTART=str(px4["autostart"]), PX4_SIM_MODEL=px4["sim_model"],
@@ -214,6 +230,28 @@ def run(opt):
 
     processes = []
     result = mission_dir / "mission_result.json"
+    supervisor = [sys.executable, SIM / "mission/px4_supervisor.py", "--route-manifest", route_snapshot,
+                  "--environment-resolution", resolution_path, "--output", result,
+                  "--px4-config", px4_config, "--mode", opt.mode, "--gnss-seed", settings["gnss_seed"],
+                  "--altitude", settings["altitude_m"], "--speed", settings["speed_m_s"],
+                  "--arrival-radius", settings["arrival_radius_m"],
+                  "--initialization-timeout-s", settings["initialization_timeout_s"],
+                  "--route-timeout", settings["route_timeout_s"],
+                  "--landing-timeout", settings["landing_timeout_s"],
+                  "--scenario-watchdog", scenario_watchdog]
+    if settings["profile"] is not None:
+        supervisor += ["--profile", mission_dir / "profile.snapshot.json"]
+    if opt.hold_s is not None:
+        supervisor += ["--hold-s", opt.hold_s]
+    if opt.hold_release is not None:
+        supervisor += ["--hold-release", opt.hold_release.resolve()]
+    if opt.route_cutoff_s is not None:
+        supervisor += ["--route-cutoff-s", opt.route_cutoff_s]
+    if opt.gnss_fallback_at_route_s is not None:
+        supervisor += ["--gnss-fallback-at-route-s", opt.gnss_fallback_at_route_s]
+    if opt.ev_watchdog_s is not None:
+        supervisor += ["--ev-watchdog-s", opt.ev_watchdog_s]
+    write_json(mission_dir / "supervisor_arguments.json", list(map(str, supervisor)))
     cleanup = mission_dir / "landing_cleanup.json"
     deadline = time.monotonic() + opt.timeout_s
     summary = dict(started_unix_s=time.time(), returncode=None, error=None)
@@ -244,7 +282,15 @@ def run(opt):
                     time.sleep(.2)
                 if not (root / READY_MARKER).is_file():
                     raise TimeoutError("route estimator was not ready before simulator start")
-            launch("agent", [agent, "udp4", "-p", px4["xrce_agent_port"]])
+            marker = json.loads((root / READY_MARKER).read_text()) if estimator is not None else {}
+            estimator_supervises = marker.get("mission_supervisor") == "estimator"
+            if opt.mode == "closed-loop" and not estimator_supervises:
+                raise RuntimeError("closed-loop flights need an estimator that runs the mission supervisor on its "
+                                   "MAVLink link to PX4 (estimator_ready.json: mission_supervisor = estimator)")
+            if marker.get("px4_mavlink"):
+                companion = marker["px4_mavlink"]
+                add_companion_link(rootfs, companion)
+                px4_env["PX4_PARAM_IMU_INTEG_RATE"] = str(int(companion.get("imu_rate_hz", 250)))
             launch("gazebo", ["gz", "sim", "--headless-rendering", "-r", "-s", local_sdf])
             for name, config in (("base_sensor", bridge_config), ("raw_imu", imu_config)):
                 launch(name, ["ros2", "run", "ros_gz_bridge", "parameter_bridge", "--ros-args",
@@ -256,29 +302,8 @@ def run(opt):
             for index, recorder in enumerate(opt.sensor_recorder):
                 launch("sensor_recorder" if index == 0 else f"sensor_recorder_{index}",
                        [recorder.resolve(), root, score])
-            supervisor = [sys.executable, SIM / "mission/supervisor.py", "--route-manifest", route_snapshot,
-                          "--environment-resolution", resolution_path, "--output", result,
-                          "--px4-config", px4_config, "--mode", opt.mode, "--gnss-seed", settings["gnss_seed"],
-                          "--altitude", settings["altitude_m"], "--speed", settings["speed_m_s"],
-                          "--arrival-radius", settings["arrival_radius_m"],
-                          "--initialization-timeout-s", settings["initialization_timeout_s"],
-                          "--route-timeout", settings["route_timeout_s"],
-                          "--landing-timeout", settings["landing_timeout_s"],
-                          "--scenario-watchdog", scenario_watchdog]
-            if settings["profile"] is not None:
-                supervisor += ["--profile", mission_dir / "profile.snapshot.json"]
-            if opt.hold_s is not None:
-                supervisor += ["--hold-s", opt.hold_s]
-            if opt.hold_release is not None:
-                supervisor += ["--hold-release", opt.hold_release.resolve()]
-            if opt.route_cutoff_s is not None:
-                supervisor += ["--route-cutoff-s", opt.route_cutoff_s]
-            if opt.gnss_fallback_at_route_s is not None:
-                supervisor += ["--gnss-fallback-at-route-s", opt.gnss_fallback_at_route_s]
-            if opt.ev_watchdog_s is not None:
-                supervisor += ["--ev-watchdog-s", opt.ev_watchdog_s]
-            write_json(mission_dir / "supervisor_arguments.json", list(map(str, supervisor)))
-            launch("mission", supervisor + ["--ros-args", "-p", "use_sim_time:=true"])
+            if not estimator_supervises:
+                launch("mission", supervisor + ["--ros-args", "-p", "use_sim_time:=true"])
             launch("px4", [px4_build / "bin/px4", "-d", rootfs, "-w", rootfs], cwd=rootfs, process_env=px4_env)
             if pad.is_file():
                 pad_scene = mission_dir / "takeoff_pad_scene.txt"
@@ -361,7 +386,6 @@ def main():
     parser.add_argument("--ros-domain", type=int, default=124)
     parser.add_argument("--px4-root", help="PX4 source tree (default: $PX4_ROOT)")
     parser.add_argument("--px4-build", help="PX4 SITL build folder (default: $PX4_BUILD or PX4_ROOT/build/px4_sitl_default)")
-    parser.add_argument("--xrce-agent", help="MicroXRCEAgent executable (default: $XRCE_AGENT or build/sim)")
     parser.add_argument("--lock-held", action="store_true", help="the caller already holds the Gazebo lock")
     opt = parser.parse_args()
     if not 360 < opt.timeout_s:

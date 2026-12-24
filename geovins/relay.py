@@ -8,24 +8,27 @@ Started by ``sim/launch/launch_route.py --route-estimator geovins/relay.py`` as 
 1. From ``RUN_DIR/mission/{flight,environment_resolution}.json`` and ``RUN_DIR/gz_models/camera_profile.json`` it
    writes the board flight file: configuration switches, route, flight height, C270 calibration, map surface, tile
    geometry, launch pose (the EKF2 origin) and the link settings of ``configs/geovins/flight.json``.
+   The flight file also carries the mission supervisor's arguments and input files (``RUN_DIR/mission/
+   supervisor_arguments.json``): the board runs the mission (``sim/mission/px4_supervisor.py``).
 2. It starts ``geovins/board/run_flight.sh`` on the board over ssh, waits for the host's ``READY`` line, connects the
-   control and image connections (``drivers/closedloop/link.py``) and writes ``RUN_DIR/estimator_ready.json`` once the
-   board accepted the flight.
-3. ROS 2 (simulation time): every IMU sample, mission event and the known start go to the board; the newest camera
-   frame not yet sent is JPEG-encoded with the C270 tables and sent whenever the image connection is free. Every
-   external-vision output of the board is published to PX4 (``/fmu/in/vehicle_visual_odometry``) until the landing
-   handover; the health message (``/regain/estimator/health``) follows the board's status.
-4. On SIGINT it ends the link, waits for the board host and copies the board outputs to ``RUN_DIR/board/``.
+   control and image connections (``drivers/closedloop/link.py``) and writes ``RUN_DIR/estimator_ready.json`` with
+   ``mission_supervisor: estimator`` once the board accepted the flight; the launcher then starts no supervisor.
+3. The board talks to PX4 over MAVLink only (IMU, TIMESYNC, external vision, mission, parameters). The desktop sends
+   only camera frames: the newest Gazebo frame not yet sent, JPEG-encoded with the C270 tables, whenever the image
+   connection is free (a stand-in for the C270 on the board). It republishes the board's mission events on
+   ``/regain/mission/events`` for the GNSS bridge and the recorders, mirrors the landing deadline
+   (``landing_cleanup.json``) and the result (``mission_result.json``) into ``RUN_DIR/mission/``.
+4. On SIGINT it ends the link, waits for the board host, copies the board outputs to ``RUN_DIR/board/`` and the
+   board's mission records to ``RUN_DIR/mission/``.
 
-Desktop outputs: ``RUN_DIR/geovins/{flight.json, ev.csv, link.json}``, ``RUN_DIR/board/``.
+Desktop outputs: ``RUN_DIR/geovins/{flight.json, link.json}``, ``RUN_DIR/board/``, ``RUN_DIR/mission/``.
 """
-import csv
 import importlib.util
 import json
-import math
 import os
 from pathlib import Path
 import shlex
+import shutil
 import signal
 import socket
 import subprocess
@@ -99,7 +102,19 @@ def flight_settings(run_dir, settings):
                 tiles='geovins/tiles/' + mission['route_id'],
                 launch_position_map_m=[float(v) for v in resolution['spawn_enu_m']],
                 launch_yaw_enu_rad=float(resolution['initial_yaw_enu_rad']),
-                link=config.flight_settings()['link'], truth_derived=False)
+                link=config.flight_settings()['link'], px4=config.flight_settings()['px4'],
+                supervisor=supervisor_settings(run_dir), truth_derived=False)
+
+
+SUPERVISOR_FILES = ('--route-manifest', '--environment-resolution', '--px4-config', '--profile')
+
+
+def supervisor_settings(run_dir):
+    """The launcher's supervisor arguments and the text of the files they name (sent to the board)."""
+    arguments = config.read_json(run_dir / 'mission/supervisor_arguments.json')
+    files = {flag: Path(arguments[arguments.index(flag) + 1]).read_text()
+             for flag in SUPERVISOR_FILES if flag in arguments}
+    return dict(arguments=arguments, files=files)
 
 
 class Relay(object):
@@ -121,11 +136,9 @@ class Relay(object):
         self.send_lock = threading.Lock()
         self.frame_ready = threading.Condition()
         self.latest = None
-        self.counts = dict(imu=0, image_seen=0, image_sent=0, image_skipped=0, ev=0, ev_dropped_order=0,
-                           ev_dropped_phase=0)
+        self.counts = dict(image_seen=0, image_sent=0, image_skipped=0, mission_events=0, mission_result=False)
         self.status = dict(stamp_us=0, geographic_initialized=False, reset_counter=0, matcher_busy=False,
-                           failed=False, error=None, joint_error=None, stopped=False)
-        self.published_stamp = 0
+                           failed=False, error=None, joint_error=None, stopped=False, mission_state=None)
         self.phase = 'WARMUP'
         self.failed = None
         self.ready = None
@@ -200,6 +213,13 @@ class Relay(object):
         if transfer.returncode == 0:
             subprocess.run(['tar', '-xf', '-', '-C', str(book)], input=transfer.stdout, check=True)
         result['board_outputs_copied'] = transfer.returncode == 0
+        board_mission = book / 'run' / 'mission'
+        mission = self.run_dir / 'mission'
+        if board_mission.is_dir():   # the board supervisor's records, where the desktop supervisor wrote them
+            for path in sorted(board_mission.iterdir()):
+                target = mission / path.name
+                if path.is_file() and not target.exists():
+                    shutil.copyfile(str(path), str(target))
         return result
 
     # ---- desktop -> board ---------------------------------------------------------------------------
@@ -241,14 +261,19 @@ class Relay(object):
                     pass
 
 
+def write_atomic(path, text):
+    staged = path.with_name(path.name + '.tmp')
+    staged.write_text(text)
+    staged.replace(path)
+
+
 def run_node(relay):
     import rclpy
     from rclpy.node import Node
     from rclpy.parameter import Parameter
-    from rclpy.qos import QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
-    from sensor_msgs.msg import Image, Imu
+    from rclpy.qos import qos_profile_sensor_data
+    from sensor_msgs.msg import Image
     from std_msgs.msg import String
-    from px4_msgs.msg import VehicleOdometry
     from regain_sim import topics
 
     try:   # the relay handles SIGINT itself (end of the flight)
@@ -263,93 +288,40 @@ def run_node(relay):
 
     settings = relay.link_settings
     stop_phases = tuple(settings['stop_phases'])
-    health_age_us = int(settings['health_max_age_ms']) * 1000
-    ev_pub = node.create_publisher(VehicleOdometry, topics.PX4_VISUAL_ODOMETRY, 10)
-    health_pub = node.create_publisher(String, topics.ESTIMATOR_HEALTH, 10)
-    ev_stream = (relay.out / 'ev.csv').open('x', buffering=1, newline='')
-    ev_rows = csv.writer(ev_stream)
-    ev_rows.writerow(('timestamp_sample_us', 'publish_sim_us', 'board_now_us', 'age_us', 'reset_counter', 'n', 'e',
-                      'd', 'position_variance_max'))
-
-    def health():
-        now = now_us()
-        with relay.lock:
-            status = dict(relay.status)
-            published = relay.published_stamp
-        stamp = int(status['stamp_us'] or 0)
-        age = now - stamp if stamp else -1
-        failed = bool(status['failed'] or relay.failed)
-        ready = stamp > 0 and 0 <= age <= health_age_us and not failed
-        payload = dict(source='geovins', configuration=relay.flight['configuration'], ready=bool(ready),
-                       accepted=bool(ready and published == stamp), timestamp_sample_us=stamp, receipt_sim_us=now,
-                       state_age_us=age, geographic_initialized=bool(status['geographic_initialized']),
-                       matcher_busy=bool(status['matcher_busy']), reset_counter=int(status['reset_counter']),
-                       phase=relay.phase, error=status['error'] or relay.failed, joint_error=status['joint_error'],
-                       stopped=bool(status['stopped']))
-        health_pub.publish(String(data=json.dumps(payload, allow_nan=False, default=str)))
-
-    def publish_ev(ev, board_now_us):
-        now = now_us()
-        if relay.failed or relay.phase in stop_phases:
-            relay.counts['ev_dropped_phase'] += 1
-            return
-        if ev['timestamp_sample'] <= relay.published_stamp:
-            relay.counts['ev_dropped_order'] += 1
-            return
-        msg = VehicleOdometry()
-        msg.timestamp = now
-        msg.timestamp_sample = int(ev['timestamp_sample'])
-        msg.pose_frame = VehicleOdometry.POSE_FRAME_NED
-        msg.velocity_frame = VehicleOdometry.VELOCITY_FRAME_NED
-        msg.position = [float(v) for v in ev['position']]
-        msg.q = [float(v) for v in ev['q']]
-        msg.velocity = [float(v) for v in ev['velocity']]
-        msg.angular_velocity = [math.nan] * 3
-        msg.position_variance = [float(v) for v in ev['position_variance']]
-        msg.orientation_variance = [float(v) for v in ev['orientation_variance']]
-        msg.velocity_variance = [float(v) for v in ev['velocity_variance']]
-        msg.reset_counter = int(ev['reset_counter'])
-        msg.quality = 100
-        ev_pub.publish(msg)
-        with relay.lock:
-            relay.published_stamp = msg.timestamp_sample
-            relay.status.update(stamp_us=msg.timestamp_sample, reset_counter=msg.reset_counter,
-                                geographic_initialized=True)
-        relay.counts['ev'] += 1
-        ev_rows.writerow((msg.timestamp_sample, now, board_now_us, now - msg.timestamp_sample, msg.reset_counter)
-                         + tuple(msg.position) + (max(msg.position_variance),))
-        health()
+    mission_dir = relay.run_dir / 'mission'
+    event_pub = node.create_publisher(String, topics.MISSION_EVENTS, topics.mission_event_qos())
+    status_rows = (relay.out / 'board_status.jsonl').open('x', buffering=1)
 
     def read_board():
         try:
             while True:
                 kind, payload = link.recv(relay.control)
+                if kind == b'M':
+                    text = payload.decode()
+                    event = json.loads(text)
+                    if event.get('event') == 'state':
+                        relay.phase = str(event.get('state'))
+                    event_pub.publish(String(data=text))
+                    relay.counts['mission_events'] += 1
+                    continue
                 message = json.loads(payload.decode()) if payload else {}
-                if kind == b'V':
-                    publish_ev(message['ev'], message.get('board_now_us'))
-                elif kind == b'Q':
+                if kind == b'Q':
                     with relay.lock:
                         relay.status.update({k: message.get(k) for k in relay.status})
-                        if relay.published_stamp and message.get('stamp_us', 0) < relay.published_stamp:
-                            relay.status['stamp_us'] = relay.published_stamp
+                    status_rows.write(json.dumps(dict(message, desktop_sim_us=now_us()), default=str) + '\n')
+                elif kind == b'G':
+                    write_atomic(mission_dir / 'landing_cleanup.json', json.dumps(dict(
+                        deadline_monotonic_s=time.monotonic() + float(message['remaining_wall_s']),
+                        source='board')) + '\n')
+                elif kind == b'D':
+                    write_atomic(mission_dir / 'mission_result.json', json.dumps(message, indent=2) + '\n')
+                    relay.counts['mission_result'] = True
                 elif kind == b'X':
                     relay.failed = 'board: ' + json.dumps(message)[:500]
                     node.get_logger().error(relay.failed)
         except Exception as exc:
             if not relay.closing:
                 relay.failed = relay.failed or 'board link: ' + repr(exc)
-
-    def on_imu(msg):
-        if relay.closing:
-            return
-        stamp = msg.header.stamp
-        w, a = msg.angular_velocity, msg.linear_acceleration
-        try:
-            relay.send(b'I', link.IMU.pack(now_us(), int(stamp.sec) * 1000000 + int(stamp.nanosec) // 1000,
-                                           w.x, w.y, w.z, a.x, a.y, a.z))
-            relay.counts['imu'] += 1
-        except OSError as exc:
-            relay.failed = relay.failed or 'control link: ' + repr(exc)
 
     def on_image(msg):
         if relay.closing or relay.phase in stop_phases:
@@ -361,26 +333,7 @@ def run_node(relay):
             relay.latest = msg
             relay.frame_ready.notify()
 
-    def on_event(msg):
-        try:
-            event = json.loads(msg.data)
-            if event.get('event') == 'state':
-                relay.phase = str(event.get('state'))
-            relay.send(b'P', msg.data.encode())
-        except (ValueError, OSError) as exc:
-            relay.failed = relay.failed or 'mission event: ' + repr(exc)
-
-    def on_seed(msg):
-        try:
-            relay.send(b'S', msg.data.encode())
-        except OSError as exc:
-            relay.failed = relay.failed or 'known start: ' + repr(exc)
-
     node.create_subscription(Image, topics.CAMERA_IMAGE, on_image, qos_profile_sensor_data)
-    node.create_subscription(Imu, topics.IMU, on_imu, qos_profile_sensor_data)
-    node.create_subscription(String, topics.MISSION_EVENTS, on_event, topics.mission_event_qos())
-    node.create_subscription(String, topics.KNOWN_START, on_seed, topics.known_start_qos())
-    node.create_timer(.1, health)
     threading.Thread(target=read_board, name='board_reader', daemon=True).start()
     threading.Thread(target=relay.send_frames, args=(jpeg_encoder(), now_us), name='frame_sender', daemon=True).start()
     stopping = []
@@ -389,14 +342,19 @@ def run_node(relay):
     marker = relay.run_dir / READY_MARKER
     staged = relay.run_dir / (READY_MARKER + '.tmp')
     staged.write_text(json.dumps(dict(estimator='geovins', configuration=relay.flight['configuration'],
-                                      board=relay.ready), indent=2) + '\n')
+                                      mission_supervisor='estimator', board=relay.ready,
+                                      px4_mavlink=dict(host=relay.ready['address'],
+                                                       remote_port=relay.flight['px4']['board_port'],
+                                                       local_port=relay.flight['px4']['desktop_port'],
+                                                       imu_rate_hz=relay.flight['px4']['imu_rate_hz'])),
+                                 indent=2) + '\n')
     staged.replace(marker)
     try:
         while not stopping and rclpy.ok():
             rclpy.spin_once(node, timeout_sec=.1)
     finally:
         relay.end()
-        ev_stream.close()
+        status_rows.close()
         node.destroy_node()
         rclpy.shutdown()
 

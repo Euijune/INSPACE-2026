@@ -1,12 +1,11 @@
 """WGS-84 geodetic <-> local map ENU conversion about a fixed geodetic origin."""
-from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Sequence
+from typing import Sequence, Tuple
 
 
-Vector3 = tuple[float, float, float]
+Vector3 = Tuple[float, float, float]
 
 _WGS84_A = 6_378_137.0
 _WGS84_F = 1.0 / 298.257223563
@@ -14,8 +13,8 @@ _WGS84_E2 = _WGS84_F * (2.0 - _WGS84_F)
 
 
 def _finite_tuple(
-    values: Sequence[float], size: int, name: str
-) -> tuple[float, ...]:
+    values: 'Sequence[float]', size: 'int', name: 'str'
+) -> 'tuple[float, ...]':
     if len(values) != size:
         raise ValueError(f"{name} must contain {size} values")
     result = tuple(float(value) for value in values)
@@ -26,11 +25,11 @@ def _finite_tuple(
 
 @dataclass(frozen=True)
 class GeodeticOrigin:
-    latitude_deg: float
-    longitude_deg: float
-    altitude_m: float
+    latitude_deg: 'float'
+    longitude_deg: 'float'
+    altitude_m: 'float'
 
-    def __post_init__(self) -> None:
+    def __post_init__(self) -> 'None':
         if not all(
             math.isfinite(float(value))
             for value in (self.latitude_deg, self.longitude_deg, self.altitude_m)
@@ -44,12 +43,12 @@ class GeodeticOrigin:
 
 @dataclass(frozen=True)
 class GeodeticPoint:
-    latitude_deg: float
-    longitude_deg: float
-    altitude_m: float
+    latitude_deg: 'float'
+    longitude_deg: 'float'
+    altitude_m: 'float'
 
 
-def _geodetic_to_ecef(point: GeodeticPoint | GeodeticOrigin) -> Vector3:
+def _geodetic_to_ecef(point: 'GeodeticPoint | GeodeticOrigin') -> 'Vector3':
     latitude = math.radians(point.latitude_deg)
     longitude = math.radians(point.longitude_deg)
     sin_latitude = math.sin(latitude)
@@ -61,7 +60,7 @@ def _geodetic_to_ecef(point: GeodeticPoint | GeodeticOrigin) -> Vector3:
     return x, y, z
 
 
-def _ecef_to_geodetic(ecef: Sequence[float]) -> GeodeticPoint:
+def _ecef_to_geodetic(ecef: 'Sequence[float]') -> 'GeodeticPoint':
     x, y, z = _finite_tuple(ecef, 3, "ECEF point")
     longitude = math.atan2(y, x)
     horizontal = math.hypot(x, y)
@@ -92,13 +91,13 @@ def _ecef_to_geodetic(ecef: Sequence[float]) -> GeodeticPoint:
 
 
 class Wgs84Converter:
-    def __init__(self, origin: GeodeticOrigin) -> None:
+    def __init__(self, origin: 'GeodeticOrigin') -> 'None':
         self.origin = origin
         self._origin_ecef = _geodetic_to_ecef(origin)
         self._latitude = math.radians(origin.latitude_deg)
         self._longitude = math.radians(origin.longitude_deg)
 
-    def enu_to_geodetic(self, enu: Sequence[float]) -> GeodeticPoint:
+    def enu_to_geodetic(self, enu: 'Sequence[float]') -> 'GeodeticPoint':
         east, north, up = _finite_tuple(enu, 3, "ENU point")
         sin_lat = math.sin(self._latitude)
         cos_lat = math.cos(self._latitude)
@@ -123,7 +122,7 @@ class Wgs84Converter:
             )
         )
 
-    def geodetic_to_enu(self, point: GeodeticPoint) -> Vector3:
+    def geodetic_to_enu(self, point: 'GeodeticPoint') -> 'Vector3':
         target = _geodetic_to_ecef(point)
         delta_x = target[0] - self._origin_ecef[0]
         delta_y = target[1] - self._origin_ecef[1]

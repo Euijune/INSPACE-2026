@@ -7,7 +7,6 @@ means an explicitly absent value. Fields that first appear after the header was
 written go to the ``_extra`` column. ``read_records`` restores the objects and
 also reads legacy ``.jsonl`` files.
 """
-from __future__ import annotations
 
 import csv
 import json

@@ -1,5 +1,5 @@
 {
-  "description": "Closed-loop GeoVINS† flight on the Jetson Xavier NX: settings of the desktop relay (geovins/relay.py) and the board host (geovins/board_flight.py).",
+  "description": "Closed-loop GeoVINS\u2020 flight on the Jetson Xavier NX: settings of the desktop relay (geovins/relay.py) and the board host (geovins/board_flight.py).",
   "link": {
     "control_port": 5656,
     "image_port": 5657,
@@ -10,9 +10,22 @@
     "output_max_age_ms": 250,
     "health_max_age_ms": 150,
     "variance_floor": 0.0001,
-    "stop_phases": ["LAND_HANDOVER", "LAND", "DONE", "FAILED"],
+    "stop_phases": [
+      "LAND_HANDOVER",
+      "LAND",
+      "DONE",
+      "FAILED"
+    ],
     "native_input_log": true,
     "board_wall_limit_s": 4590,
     "finish_timeout_s": 40
+  },
+  "px4": {
+    "note": "MAVLink link between the board and PX4 (UDP to PX4 SITL, TELEM2 on the flight controller): PX4 SITL opens an External Vision instance that sends to board_host:board_port from desktop_port; the board process owns the link (supervisor, IMU, TIMESYNC, ODOMETRY).",
+    "board_port": 14591,
+    "desktop_port": 14590,
+    "imu_rate_hz": 250,
+    "imu_time": "fc",
+    "timesync_hz": 10
   }
 }

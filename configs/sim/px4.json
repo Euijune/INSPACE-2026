@@ -41,7 +41,6 @@
     }
   },
   "mavlink_mission_port": 18570,
-  "xrce_agent_port": 8888,
   "geofence": {
     "note": "PX4 geofence on the raw GNSS fix (GF_SOURCE 1, no prediction, GF_ACTION 2 hold); a breach is a PX4 failsafe, which the supervisor answers with the GNSS fallback. The supervisor sets the limits per route before arming: GF_MAX_HOR_DIST = farthest route point from the launch + horizontal_margin_m, GF_MAX_VER_DIST = hold height + vertical_margin_m.",
     "horizontal_margin_m": 100.0,

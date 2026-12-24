@@ -8,7 +8,7 @@
 #
 # Before running: the board is prepared (REGAIN_BOARD_ROOT=... geovins/deploy.sh) and its GUI is off
 # (sudo systemctl isolate multi-user.target on the board); the script refuses to start while the GUI is on.
-# Usage: PX4_ROOT=DIR REGAIN_BOARD_ROOT=DIR [XRCE_AGENT=EXE] scripts/campaigns/geovins_khu_compare.sh [OUT]
+# Usage: PX4_ROOT=DIR REGAIN_BOARD_ROOT=DIR scripts/campaigns/geovins_khu_compare.sh [OUT]
 #   OUT  new folder (default runs/geovins_khu_compare/<time>)
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"

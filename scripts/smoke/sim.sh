@@ -3,7 +3,7 @@
 # Takeoff, GNSS hold, mission upload, ROUTE for --cutoff simulation seconds, GNSS landing; then the
 # outputs are checked and leftover simulator processes are reported.
 #
-# Usage: PX4_ROOT=DIR [PX4_BUILD=DIR] [XRCE_AGENT=EXE] scripts/smoke/sim.sh [OUTPUT_DIR] [--route KEY] [--cutoff S]
+# Usage: PX4_ROOT=DIR [PX4_BUILD=DIR] scripts/smoke/sim.sh [OUTPUT_DIR] [--route KEY] [--cutoff S]
 #   OUTPUT_DIR  new folder (default $REGAIN_RUNS/smoke/sim/<timestamp>)
 #   --route     route key in configs/sim/routes.json (default KHU_R1)
 #   --cutoff    ROUTE duration before landing, simulation seconds (default 90)
@@ -80,7 +80,7 @@ sys.exit(0 if summary["passed"] else 1)
 EOF
 
 # Anchored at the start of each command line so the shell that started this script never matches.
-leftover="$(pgrep -af '^gz sim|^[^ ]*/bin/px4 |^[^ ]*MicroXRCEAgent |^[^ ]*parameter_bridge |^[^ ]*python3 [^ ]*/sim/(gnss|mission|launch)/' || true)"
+leftover="$(pgrep -af '^gz sim|^[^ ]*/bin/px4 |^[^ ]*parameter_bridge |^[^ ]*python3 [^ ]*/sim/(gnss|mission|launch)/' || true)"
 if [ -n "$leftover" ]; then
     echo "Leftover simulator processes:"; echo "$leftover"; exit 1
 fi

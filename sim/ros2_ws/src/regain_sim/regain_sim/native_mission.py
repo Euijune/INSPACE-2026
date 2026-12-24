@@ -1,5 +1,4 @@
 """PX4 native mission items (MAVLink) built from a map-frame route."""
-from __future__ import annotations
 
 import math
 from dataclasses import dataclass
@@ -15,17 +14,17 @@ from .route import MissionRoute, load_route
 class MissionHorizontalReference:
     """Geographic origin reported by PX4 and the same local zero in map ENU."""
 
-    latitude_deg: float
-    longitude_deg: float
-    map_east_m: float
-    map_north_m: float
+    latitude_deg: 'float'
+    longitude_deg: 'float'
+    map_east_m: 'float'
+    map_north_m: 'float'
 
-    def __post_init__(self) -> None:
+    def __post_init__(self) -> 'None':
         GeodeticOrigin(self.latitude_deg, self.longitude_deg, 0.0)
         if not all(map(math.isfinite, (self.map_east_m, self.map_north_m))):
             raise ValueError("map coordinates of the PX4 origin must be finite")
 
-    def waypoint_lat_lon(self, east_m: float, north_m: float) -> tuple[float, float]:
+    def waypoint_lat_lon(self, east_m: 'float', north_m: 'float') -> 'tuple[float, float]':
         # PX4 src/lib/geo/geo.cpp, MapProjection::reproject(x=north, y=east).
         radius_m = 6_371_000.0
         north = (north_m - self.map_north_m) / radius_m
@@ -47,27 +46,27 @@ class MissionHorizontalReference:
 
 @dataclass(frozen=True)
 class MissionItem:
-    command: int
-    frame: int
-    param1: float
-    param2: float
-    param3: float
-    param4: float
-    x: float
-    y: float
-    z: float
+    command: 'int'
+    frame: 'int'
+    param1: 'float'
+    param2: 'float'
+    param3: 'float'
+    param4: 'float'
+    x: 'float'
+    y: 'float'
+    z: 'float'
 
 
 @dataclass(frozen=True)
 class NativeMissionPlan:
-    items: tuple[MissionItem, ...]
-    waypoint_sequences: tuple[int, ...]
-    terminal_sequence: int
-    route_id: str
-    horizontal_reference: MissionHorizontalReference
+    items: 'tuple[MissionItem, ...]'
+    waypoint_sequences: 'tuple[int, ...]'
+    terminal_sequence: 'int'
+    route_id: 'str'
+    horizontal_reference: 'MissionHorizontalReference'
 
 
-def _positive_finite(value: float, name: str) -> float:
+def _positive_finite(value: 'float', name: 'str') -> 'float':
     result = float(value)
     if not math.isfinite(result) or result <= 0.0:
         raise ValueError(f"{name} must be positive and finite")
@@ -75,15 +74,15 @@ def _positive_finite(value: float, name: str) -> float:
 
 
 def build_mission(
-    route_path: Path | MissionRoute,
-    map_origin: tuple[float, float, float],
-    launch_up_m: float,
-    altitude_m: float = 200.0,
-    speed_m_s: float = 10.0,
-    arrival_radius_m: float = 20.0,
+    route_path: 'Path | MissionRoute',
+    map_origin: 'tuple[float, float, float]',
+    launch_up_m: 'float',
+    altitude_m: 'float' = 200.0,
+    speed_m_s: 'float' = 10.0,
+    arrival_radius_m: 'float' = 20.0,
     *,
-    horizontal_reference: MissionHorizontalReference | None = None,
-) -> NativeMissionPlan:
+    horizontal_reference: 'MissionHorizontalReference | None' = None,
+) -> 'NativeMissionPlan':
     """Build a fixed global mission from the immutable map-frame route."""
 
     altitude = _positive_finite(altitude_m, "altitude_m")
@@ -105,7 +104,7 @@ def build_mission(
     if not math.isfinite(mission_altitude_msl):
         raise ValueError("mission altitude must be finite")
 
-    items: list[MissionItem] = [
+    items: 'list[MissionItem]' = [
         MissionItem(
             command=mavutil.mavlink.MAV_CMD_DO_CHANGE_SPEED,
             frame=mavutil.mavlink.MAV_FRAME_MISSION,
@@ -118,7 +117,7 @@ def build_mission(
             z=0.0,
         )
     ]
-    waypoint_sequences: list[int] = []
+    waypoint_sequences: 'list[int]' = []
     for east_m, north_m in route.absolute_waypoints_enu_m:
         latitude, longitude = horizontal_reference.waypoint_lat_lon(east_m, north_m)
         waypoint_sequences.append(len(items))

@@ -1,5 +1,4 @@
 """Nonblocking MAVLink transport: heartbeat, mission upload, commands and parameters."""
-from __future__ import annotations
 
 import math
 import struct
@@ -14,7 +13,7 @@ from .native_mission import MissionItem
 _PARAM_ID_MAX_LENGTH = 16
 
 
-def int32_as_param_float(value: int) -> float:
+def int32_as_param_float(value: 'int') -> 'float':
     """PX4 carries MAV_PARAM_TYPE_INT32 values byte-wise inside the float field."""
     number = int(value)
     if not -2**31 <= number < 2**31:
@@ -22,11 +21,11 @@ def int32_as_param_float(value: int) -> float:
     return struct.unpack("<f", struct.pack("<i", number))[0]
 
 
-def param_float_as_int32(value: float) -> int:
+def param_float_as_int32(value: 'float') -> 'int':
     return struct.unpack("<i", struct.pack("<f", float(value)))[0]
 
 
-def _param_id(name: object) -> str:
+def _param_id(name: 'object') -> 'str':
     text = name.decode("ascii", "ignore") if isinstance(name, bytes) else str(name)
     return text.strip("\x00")
 
@@ -44,8 +43,10 @@ class NativeMissionTransport:
     SOURCE_SYSTEM = 254
     SOURCE_COMPONENT = 190
 
-    def __init__(self, host: str = "127.0.0.1", port: int = 18570,
-                 *, timeout_scale: float = 1.0) -> None:
+    def __init__(self, host: 'str' = "127.0.0.1", port: 'int' = 18570,
+                 *, timeout_scale: 'float' = 1.0, connection: 'Any' = None) -> 'None':
+        """``connection``: an open pymavlink connection shared with other users of the same link (the board's one
+        MAVLink port). Its incoming messages are then handed in with ``feed`` instead of being read here."""
         # Slow SITL advances PX4 protocol work in simulation time. Expand only
         # its bounded upload waits; GCS heartbeats retain their real-wall cadence.
         if (isinstance(timeout_scale, bool) or not isinstance(timeout_scale, (int, float))
@@ -54,28 +55,34 @@ class NativeMissionTransport:
         self.timeout_scale = float(timeout_scale)
         if not 1 <= int(port) <= 65535:
             raise ValueError("port must be between 1 and 65535")
-        self._connection = mavutil.mavlink_connection(
-            f"udpout:{host}:{int(port)}",
-            source_system=self.SOURCE_SYSTEM,
-            source_component=self.SOURCE_COMPONENT,
-        )
-        self.target_system: int | None = None
-        self.target_component: int | None = None
+        self._fed = None
+        if connection is not None:
+            import collections
+            self._connection = connection
+            self._fed = collections.deque()
+        else:
+            self._connection = mavutil.mavlink_connection(
+                f"udpout:{host}:{int(port)}",
+                source_system=self.SOURCE_SYSTEM,
+                source_component=self.SOURCE_COMPONENT,
+            )
+        self.target_system: 'int | None' = None
+        self.target_component: 'int | None' = None
         self.upload_complete = False
-        self.failure: str | None = None
-        self._last_heartbeat_s: float | None = None
-        self._items: tuple[MissionItem, ...] = ()
-        self._requested_sequences: set[int] = set()
+        self.failure: 'str | None' = None
+        self._last_heartbeat_s: 'float | None' = None
+        self._items: 'tuple[MissionItem, ...]' = ()
+        self._requested_sequences: 'set[int]' = set()
         self._accepted_ack_seen = False
-        self._upload_started_s: float | None = None
-        self._last_upload_activity_s: float | None = None
+        self._upload_started_s: 'float | None' = None
+        self._last_upload_activity_s: 'float | None' = None
         self._upload_retries = 0
-        self._last_requested_sequence: int | None = None
+        self._last_requested_sequence: 'int | None' = None
         self._last_request_was_int = False
         # Latest PARAM_VALUE per parameter id, decoded by declared type.
-        self.param_values: dict[str, dict[str, object]] = {}
+        self.param_values: 'dict[str, dict[str, object]]' = {}
 
-    def poll(self, now_wall_s: float) -> list[Any]:
+    def poll(self, now_wall_s: 'float') -> 'list[Any]':
         now = self._finite_time(now_wall_s)
         if (
             self._last_heartbeat_s is None
@@ -84,9 +91,12 @@ class NativeMissionTransport:
             self._send_heartbeat()
             self._last_heartbeat_s = now
 
-        messages: list[Any] = []
+        messages: 'list[Any]' = []
         while True:
-            message = self._connection.recv_match(blocking=False)
+            if self._fed is not None:
+                message = self._fed.popleft() if self._fed else None
+            else:
+                message = self._connection.recv_match(blocking=False)
             if message is None:
                 break
             self._process_message(message, now)
@@ -96,9 +106,14 @@ class NativeMissionTransport:
         self._service_upload_retry(now)
         return messages
 
+    def feed(self, message: 'Any') -> 'None':
+        """Hand in one message read from a shared connection (see ``connection``)."""
+        if self._fed is not None:
+            self._fed.append(message)
+
     def start_upload(
-        self, items: Sequence[MissionItem], now_wall_s: float
-    ) -> None:
+        self, items: 'Sequence[MissionItem]', now_wall_s: 'float'
+    ) -> 'None':
         now = self._finite_time(now_wall_s)
         self._require_target()
         mission_items = tuple(items)
@@ -121,10 +136,10 @@ class NativeMissionTransport:
 
     def command(
         self,
-        command: int,
-        params: Sequence[float],
-        now_wall_s: float,
-    ) -> None:
+        command: 'int',
+        params: 'Sequence[float]',
+        now_wall_s: 'float',
+    ) -> 'None':
         self._finite_time(now_wall_s)
         target_system, target_component = self._require_target()
         values = tuple(float(value) for value in params)
@@ -138,7 +153,7 @@ class NativeMissionTransport:
             *values,
         )
 
-    def set_global_origin(self, latitude_deg: float, longitude_deg: float, altitude_m: float) -> None:
+    def set_global_origin(self, latitude_deg: 'float', longitude_deg: 'float', altitude_m: 'float') -> 'None':
         target_system, _ = self._require_target()
         origin = GeodeticOrigin(
             float(latitude_deg), float(longitude_deg), float(altitude_m)
@@ -150,7 +165,7 @@ class NativeMissionTransport:
             int(round(origin.altitude_m * 1.0e3)),
         )
 
-    def set_current(self, seq: int) -> None:
+    def set_current(self, seq: 'int') -> 'None':
         target_system, target_component = self._require_target()
         sequence = int(seq)
         if sequence < 0:
@@ -159,7 +174,7 @@ class NativeMissionTransport:
             target_system, target_component, sequence
         )
 
-    def request_param_read(self, name: str) -> None:
+    def request_param_read(self, name: 'str') -> 'None':
         """Request a read-only PARAM_VALUE reply from the discovered vehicle."""
         target_system, target_component = self._require_target()
         param_id = str(name)
@@ -168,7 +183,7 @@ class NativeMissionTransport:
         self._connection.mav.param_request_read_send(
             target_system, target_component, param_id.encode("ascii"), -1)
 
-    def set_param_int32(self, name: str, value: int) -> None:
+    def set_param_int32(self, name: 'str', value: 'int') -> 'None':
         """Request one PX4 integer parameter change; PX4 answers with PARAM_VALUE."""
         target_system, target_component = self._require_target()
         param_id = str(name)
@@ -182,7 +197,7 @@ class NativeMissionTransport:
             mavutil.mavlink.MAV_PARAM_TYPE_INT32,
         )
 
-    def set_param_float(self, name: str, value: float) -> None:
+    def set_param_float(self, name: 'str', value: 'float') -> 'None':
         """Request one PX4 float (REAL32) parameter change; PX4 answers with PARAM_VALUE."""
         target_system, target_component = self._require_target()
         param_id = str(name)
@@ -199,14 +214,14 @@ class NativeMissionTransport:
             mavutil.mavlink.MAV_PARAM_TYPE_REAL32,
         )
 
-    def param_float(self, name: str) -> float | None:
+    def param_float(self, name: 'str') -> 'float | None':
         """Latest confirmed REAL32 value of a parameter, or None if not reported."""
         entry = self.param_values.get(str(name))
         if entry is None or entry.get("type") != int(mavutil.mavlink.MAV_PARAM_TYPE_REAL32):
             return None
         return float(entry["value"])
 
-    def param_int32(self, name: str) -> int | None:
+    def param_int32(self, name: 'str') -> 'int | None':
         """Latest confirmed int32 value of a parameter, or None if not reported."""
         entry = self.param_values.get(str(name))
         if entry is None or entry.get("type") != int(mavutil.mavlink.MAV_PARAM_TYPE_INT32):
@@ -214,23 +229,23 @@ class NativeMissionTransport:
         return int(entry["value"])
 
     @staticmethod
-    def _finite_time(value: float) -> float:
+    def _finite_time(value: 'float') -> 'float':
         result = float(value)
         if not math.isfinite(result):
             raise ValueError("now_wall_s must be finite")
         return result
 
-    def upload_timeout_s(self) -> float:
+    def upload_timeout_s(self) -> 'float':
         return self.timeout_scale * max(
             float(self.UPLOAD_TIMEOUT_S),
             float(self.UPLOAD_SECONDS_PER_ITEM) * len(self._items),
         )
 
-    def upload_retry_interval_s(self) -> float:
+    def upload_retry_interval_s(self) -> 'float':
         return self.timeout_scale * float(self.UPLOAD_RETRY_INTERVAL_S)
 
     @staticmethod
-    def _is_vehicle_heartbeat(message: Any) -> bool:
+    def _is_vehicle_heartbeat(message: 'Any') -> 'bool':
         """Adopt only an autopilot heartbeat; GCS peers can share a forwarded link."""
         try:
             vehicle_type = int(getattr(message, "type", mavutil.mavlink.MAV_TYPE_GENERIC))
@@ -244,12 +259,12 @@ class NativeMissionTransport:
             and autopilot != mavutil.mavlink.MAV_AUTOPILOT_INVALID
         )
 
-    def _require_target(self) -> tuple[int, int]:
+    def _require_target(self) -> 'tuple[int, int]':
         if self.target_system is None or self.target_component is None:
             raise RuntimeError("vehicle heartbeat has not been received")
         return self.target_system, self.target_component
 
-    def _send_heartbeat(self) -> None:
+    def _send_heartbeat(self) -> 'None':
         self._connection.mav.heartbeat_send(
             mavutil.mavlink.MAV_TYPE_GCS,
             mavutil.mavlink.MAV_AUTOPILOT_INVALID,
@@ -258,13 +273,13 @@ class NativeMissionTransport:
             mavutil.mavlink.MAV_STATE_ACTIVE,
         )
 
-    def _send_mission_count(self) -> None:
+    def _send_mission_count(self) -> 'None':
         target_system, target_component = self._require_target()
         self._connection.mav.mission_count_send(
             target_system, target_component, len(self._items)
         )
 
-    def _process_message(self, message: Any, now: float) -> None:
+    def _process_message(self, message: 'Any', now: 'float') -> 'None':
         message_type = message.get_type()
         if message_type == "HEARTBEAT" and self.target_system is None:
             if not self._is_vehicle_heartbeat(message):
@@ -310,14 +325,14 @@ class NativeMissionTransport:
             self._send_item_legacy(sequence, self._items[sequence])
         self._finish_if_complete()
 
-    def _record_param_value(self, message: Any, now: float) -> None:
+    def _record_param_value(self, message: 'Any', now: 'float') -> 'None':
         try:
             param_type = int(message.param_type)
             raw = float(message.param_value)
         except (AttributeError, TypeError, ValueError):
             return
         if param_type == int(mavutil.mavlink.MAV_PARAM_TYPE_INT32):
-            value: object = param_float_as_int32(raw)
+            value: 'object' = param_float_as_int32(raw)
         else:
             value = raw
         self.param_values[_param_id(message.param_id)] = {
@@ -326,12 +341,12 @@ class NativeMissionTransport:
             "received_wall_s": now,
         }
 
-    def _message_matches_upload(self, message: Any) -> bool:
+    def _message_matches_upload(self, message: 'Any') -> 'bool':
         return self._message_is_from_target(message) and self._mission_message_is_for_us(
             message
         )
 
-    def _message_is_visible(self, message: Any) -> bool:
+    def _message_is_visible(self, message: 'Any') -> 'bool':
         if not self._message_is_from_target(message):
             return False
         message_type = message.get_type()
@@ -351,7 +366,7 @@ class NativeMissionTransport:
                 return False
         return True
 
-    def _message_is_from_target(self, message: Any) -> bool:
+    def _message_is_from_target(self, message: 'Any') -> 'bool':
         if self.target_system is None or self.target_component is None:
             return False
         try:
@@ -362,7 +377,7 @@ class NativeMissionTransport:
         except (AttributeError, TypeError, ValueError):
             return False
 
-    def _mission_message_is_for_us(self, message: Any) -> bool:
+    def _mission_message_is_for_us(self, message: 'Any') -> 'bool':
         return (
             int(getattr(message, "mission_type", 0))
             == int(mavutil.mavlink.MAV_MISSION_TYPE_MISSION)
@@ -371,7 +386,7 @@ class NativeMissionTransport:
             == self.SOURCE_COMPONENT
         )
 
-    def _send_item_int(self, sequence: int, item: MissionItem) -> None:
+    def _send_item_int(self, sequence: 'int', item: 'MissionItem') -> 'None':
         target_system, target_component = self._require_target()
         frame = item.frame
         x = int(round(item.x))
@@ -397,7 +412,7 @@ class NativeMissionTransport:
             item.z,
         )
 
-    def _send_item_legacy(self, sequence: int, item: MissionItem) -> None:
+    def _send_item_legacy(self, sequence: 'int', item: 'MissionItem') -> 'None':
         target_system, target_component = self._require_target()
         self._connection.mav.mission_item_send(
             target_system,
@@ -416,13 +431,13 @@ class NativeMissionTransport:
             item.z,
         )
 
-    def _finish_if_complete(self) -> None:
+    def _finish_if_complete(self) -> 'None':
         if self._accepted_ack_seen and len(self._requested_sequences) == len(
             self._items
         ):
             self.upload_complete = True
 
-    def _upload_active(self) -> bool:
+    def _upload_active(self) -> 'bool':
         return bool(
             self._items
             and not self.upload_complete
@@ -430,7 +445,7 @@ class NativeMissionTransport:
             and self._upload_started_s is not None
         )
 
-    def _service_upload_retry(self, now: float) -> None:
+    def _service_upload_retry(self, now: 'float') -> 'None':
         if not self._upload_active():
             return
         assert self._upload_started_s is not None

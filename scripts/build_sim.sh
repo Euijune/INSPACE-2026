@@ -2,7 +2,8 @@
 # Build the desktop simulation side of REGAIN into build/ (never into another workspace):
 #   build/ros2/                         colcon install of sim/ros2_ws/src (and px4_msgs unless reused)
 #   build/sim/gz_plugins/               Gazebo system plugins (NadirGimbalSystem)
-#   build/sim/python/                   pymavlink, fastcrc, pyserial for the mission and GNSS bridges
+#   build/sim/python/                   pymavlink, fastcrc, pyserial for the mission and GNSS bridges; pyulog for
+#                                       scoring PX4 flight logs
 #   build/sim/micro_xrce_agent/         Micro-XRCE-DDS-Agent (only with --with-agent)
 #
 # Usage: scripts/build_sim.sh [--px4-msgs-prefix DIR] [--with-agent] [--clean]
@@ -48,10 +49,10 @@ ros_python="$(head -n 1 "$(command -v ros2)" | sed 's/^#! *//; s/ .*//')"
 export PATH="$(dirname "$ros_python"):$PATH"
 
 echo "== Python packages for the mission supervisor and GNSS bridge ($ros_python)"
-if ! PYTHONPATH="$sim_build/python" "$ros_python" -c "import pymavlink, fastcrc, serial" 2>/dev/null; then
+if ! PYTHONPATH="$sim_build/python" "$ros_python" -c "import pymavlink, fastcrc, serial, pyulog" 2>/dev/null; then
     rm -rf "$sim_build/python"
     "$ros_python" -m pip install --quiet --no-deps --no-warn-script-location --target "$sim_build/python" \
-        pymavlink==2.4.49 fastcrc==0.3.6 pyserial==3.5
+        pymavlink==2.4.49 fastcrc==0.3.6 pyserial==3.5 pyulog==1.2.2
 fi
 
 echo "== Gazebo plugins"

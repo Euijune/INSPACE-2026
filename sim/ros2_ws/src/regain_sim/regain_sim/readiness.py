@@ -1,11 +1,10 @@
 """Continuous pre-arm readiness of PX4 telemetry, bounded by a wall-clock deadline."""
-from __future__ import annotations
 
 import math
 from typing import Any
 
 
-def local_position_ready(message: Any) -> bool:
+def local_position_ready(message: 'Any') -> 'bool':
     return (
         all(bool(getattr(message, name, False)) for name in (
             "xy_valid", "z_valid", "v_xy_valid", "v_z_valid", "heading_good_for_control"))
@@ -16,7 +15,7 @@ def local_position_ready(message: Any) -> bool:
 
 
 class WarmupReadiness:
-    def __init__(self, *, dwell_s: float = 2.0, timeout_s: float = 30.0) -> None:
+    def __init__(self, *, dwell_s: 'float' = 2.0, timeout_s: 'float' = 30.0) -> 'None':
         if not all(math.isfinite(v) and v > 0 for v in (dwell_s, timeout_s)):
             raise ValueError("warmup timings must be positive and finite")
         if dwell_s >= timeout_s:
@@ -26,20 +25,20 @@ class WarmupReadiness:
         # EKF status flags publish at 1 Hz when unchanged; allow delivery jitter.
         self.max_age_s = {"odometry": 0.5, "local_position": 0.5,
                           "fusion": 1.5, "status": 2.5, "landed": 2.5}
-        self._samples: dict[str, tuple[bool, float, float]] = {}
-        self.started_s: float | None = None
-        self.candidate_s: float | None = None
-        self.reasons: tuple[str, ...] = ()
+        self._samples: 'dict[str, tuple[bool, float, float]]' = {}
+        self.started_s: 'float | None' = None
+        self.candidate_s: 'float | None' = None
+        self.reasons: 'tuple[str, ...]' = ()
 
-    def start(self, *, now_s: float) -> None:
+    def start(self, *, now_s: 'float') -> 'None':
         self.started_s = now_s
         self.candidate_s = None
 
-    def invalidate(self) -> None:
+    def invalidate(self) -> 'None':
         """Restart dwell on a frame reset or interrupted control stream."""
         self.candidate_s = None
 
-    def update(self, name: str, *, valid: bool, sample_s: float, now_s: float) -> None:
+    def update(self, name: 'str', *, valid: 'bool', sample_s: 'float', now_s: 'float') -> 'None':
         if name not in self.max_age_s:
             return
         previous = self._samples.get(name)
@@ -54,8 +53,8 @@ class WarmupReadiness:
             self.invalidate()
         self._samples[name] = (valid, sample_s, now_s)
 
-    def status(self, *, now_s: float, now_sim_s: float,
-               check_timeout: bool = True) -> str:
+    def status(self, *, now_s: 'float', now_sim_s: 'float',
+               check_timeout: 'bool' = True) -> 'str':
         reasons = []
         for name, max_age in self.max_age_s.items():
             sample = self._samples.get(name)

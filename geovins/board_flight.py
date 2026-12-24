@@ -1,30 +1,37 @@
 #!/usr/bin/env python3
-"""Board side of a closed-loop GeoVINS† flight on the Jetson Xavier NX, fed live by the desktop relay.
+"""Board side of a closed-loop GeoVINS† flight on the Jetson Xavier NX: estimator host and mission supervisor in one
+process that owns the board's one MAVLink link to PX4 (UDP to PX4 SITL now, TELEM2 on the flight controller later).
 
 Started by ``geovins/board/run_flight.sh`` (which the desktop relay calls over ssh) as::
 
     board_flight.py --flight FLIGHT.json --out DIR [--device cuda]
 
 ``FLIGHT.json`` is written by the desktop relay: configuration (reprojection, inflation), route, flight height,
-C270 calibration, launch pose (the EKF2 origin) and the link settings of ``configs/geovins/flight.json``.
+C270 calibration, launch pose (the EKF2 origin), the link settings of ``configs/geovins/flight.json`` and the mission
+supervisor's arguments and input files.
 
 1. The matcher process (``geovins.matcher.serve``) loads the map, SuperPoint + LightGlue and the patch matcher.
-2. The host listens on the control and image ports, prints ``READY control=<port> image=<port>`` and accepts the
+2. The PX4 link listens on UDP ``px4.board_port`` for PX4's External Vision instance. HIGHRES_IMU (250 Hz, body FRD,
+   EKF2 biases removed) becomes the estimator IMU in body FLU (``regain.px4_mavlink.imu_flu``); TIMESYNC requests are
+   answered and sent; every external-vision output goes to PX4 as ODOMETRY, stamped with its capture time in the
+   board clock; the mission supervisor (``sim/mission/px4_supervisor.py``) reads the rest of PX4's messages and
+   sends the mission, commands and parameters on the same link.
+3. The host listens on the control and image ports, prints ``READY control=<port> image=<port>`` and accepts the
    desktop, whose configuration message must name the same flight (wire format: ``drivers/closedloop/link.py``).
-3. Threads: the control reader hands IMU samples to the host's intake and queues mission events and the known start;
-   the image reader keeps only the newest complete camera frame (keep-last-1). The main thread drains the IMU into the
-   filter, applies the events, processes the newest frame once the IMU covers it and sends every new external-vision
-   output (``V``) and a status (``Q``, at least every 0.1 s) to the desktop.
+   The desktop sends only camera frames (a stand-in for the C270); the board sends back the mission events (``M``),
+   the landing deadline after an abort (``G``), the mission result (``D``) and its status (``Q``).
+4. Threads: the PX4 reader, the image reader (keep-last-1) and the control reader. The main thread feeds PX4 messages
+   to the supervisor, ticks it every 50 ms, drains the IMU into the filter, processes the newest frame once the IMU
+   covers it and sends external vision until the landing handover.
 
-The board's simulation clock is the newest desktop clock stamp of the IMU messages of the last 0.1 s advanced by the
-board's monotonic clock. Outputs in ``--out``: the host tables (``geovins.host``), ``filter/`` (native sessions,
-joint initialization), ``matcher_ready.json``, ``seed_matches.jsonl``, ``reprojection.jsonl``, ``summary.json``.
-Python 3.6 compatible.
+Clock: PX4's time (HIGHRES_IMU ``time_usec``), which in SITL lockstep is the simulation time of the camera stamps.
+Outputs in ``--out``: the host tables (``geovins.host``), ``filter/``, ``mission/`` (supervisor records),
+``mission_inputs/``, ``ev.csv`` (external vision sent to PX4), ``summary.json`` (with the IMU rate and gaps and the
+TIMESYNC fit). Python 3.6 compatible.
 """
 import argparse
 from collections import deque
 import json
-import math
 import multiprocessing as mp
 import os
 from pathlib import Path
@@ -129,12 +136,71 @@ def start_matcher(settings, timeout_s):
     return process, parent, info
 
 
+class SupervisorIO(object):
+    """What the mission supervisor needs from the board process: events and the known start go to the host and to the
+    desktop, the estimator health and the newest external-vision position come from the host."""
+
+    def __init__(self, host, core, clock, send_desktop, health_age_us):
+        self.host, self.core, self.clock = host, core, clock
+        self.send_desktop = send_desktop
+        self.health_age_us = health_age_us
+        self.published = None          # (timestamp_sample_us, north, east) of the newest EV sent to PX4
+        self.events = 0
+
+    def publish_event(self, text):
+        self.events += 1
+        self.host.on_mission_event(text)
+        self.send_desktop(b'M', text)
+
+    def publish_progress(self, text):
+        pass
+
+    def publish_known_start(self, seed):
+        self.host.on_seed(json.dumps(seed, allow_nan=False))
+
+    def health(self):
+        state = self.core.state
+        stamp = int(state['stamp_us']) if state is not None else 0
+        now = self.clock()
+        age = now - stamp if stamp else -1
+        ready = stamp > 0 and 0 <= age <= self.health_age_us and not self.host.failed
+        published = self.published[0] if self.published else None
+        return dict(ready=bool(ready), accepted=bool(ready and published == stamp), timestamp_sample_us=stamp,
+                    state_age_us=age, geographic_initialized=bool(self.core.geographic_initialized),
+                    failed=bool(self.host.failed))
+
+    def latest_ev(self):
+        return self.published
+
+
+def supervisor_options(flight, out):
+    """Options of the mission supervisor: the launcher's arguments (``supervisor_arguments.json``) with its input files
+    (sent inside the flight file) written to ``out/mission_inputs``."""
+    sys.path[:0] = [str(ROOT / 'sim' / 'mission'), str(ROOT / 'sim' / 'ros2_ws' / 'src' / 'regain_sim')]
+    import px4_supervisor
+    supervisor = flight['supervisor']
+    inputs = out / 'mission_inputs'
+    inputs.mkdir()
+    args = list(supervisor['arguments'][2:])          # drop the interpreter and the desktop script path
+    for flag, text in sorted(supervisor['files'].items()):
+        path = inputs / Path(args[args.index(flag) + 1]).name
+        path.write_text(text)
+        args[args.index(flag) + 1] = str(path)
+    args[args.index('--output') + 1] = str(out / 'mission' / 'mission_result.json')
+    opt, rest = px4_supervisor.parse_arguments(args)
+    if rest or opt.mode != 'closed-loop':
+        raise ValueError('the board supervisor flies closed-loop flights only: {} {}'.format(opt.mode, rest))
+    return px4_supervisor, opt
+
+
 def run(flight, out, device):
     from regain.filter.estimator import JointOptions
+    from regain.px4_mavlink import Px4Link, StreamStats, imu_flu, local_us
     from geovins.estimator import GeovinsEstimator
     from geovins.host import GeovinsHost
     from geovins.matcher import MatcherClient
     settings = flight['link']
+    px4_settings = flight['px4']
     started = time.monotonic()
     process, conn, info = start_matcher(matcher_settings(flight, out, device), 300.)
     info['ready_wall_s'] = time.monotonic() - started
@@ -149,13 +215,86 @@ def run(flight, out, device):
     clock = SimClock()
     send_lock = threading.Lock()
     control = image = None
+    stop_phases = tuple(settings['stop_phases'])
+    counts = dict(imu=0, image_received=0, image_replaced=0, image_taken=0, ev_sent=0, ev_dropped_phase=0,
+                  ev_dropped_order=0, ev_without_timesync=0, mavlink_rx=0)
+
+    # ---- PX4 link (the board's one MAVLink port) ----
+    supervisor_module, sup_opt = supervisor_options(flight, out)
+    from regain_sim.mission_transport import NativeMissionTransport
+    # One identity on the link: the mission protocol answers the sender's ids (those of the mission transport).
+    px4 = Px4Link('udpin:0.0.0.0:{}'.format(int(px4_settings['board_port'])),
+                  source_system=NativeMissionTransport.SOURCE_SYSTEM,
+                  source_component=NativeMissionTransport.SOURCE_COMPONENT, imu_time=px4_settings.get('imu_time', 'fc'))
+    link_lock = threading.Lock()
+    raw_write = px4.mav.write
+
+    def locked_write(buf):
+        with link_lock:
+            return raw_write(buf)
+    px4.mav.write = locked_write
+    imu_stats = StreamStats(float(px4_settings['imu_rate_hz']))
+    (out / 'mission').mkdir()
+    transport = NativeMissionTransport(connection=px4.mav)
+    ev_log = (out / 'ev.csv').open('x', buffering=1)
+    ev_log.write('timestamp_sample_us,board_now_us,px4_now_us,time_usec_sent,reset_counter,north_m,east_m,down_m,'
+                 'position_variance_max_m2\n')
+
+    pending_desktop = []
+
+    def send_desktop(kind, text):
+        payload = text.encode() if isinstance(text, str) else text
+        if control is None:                 # before the desktop connects: keep in order, sent after the handshake
+            pending_desktop.append((kind, payload))
+            return
+        try:
+            with send_lock:
+                link.send(control, kind, payload)
+        except OSError:
+            pass
+
+    io = None
+    phase = ['WARMUP']
 
     def send_ev(ev):
-        with send_lock:
-            link.send_json(control, b'V', dict(ev=ev, board_now_us=clock()))
+        stamp = int(ev['timestamp_sample'])
+        if host.failed or phase[0] in stop_phases:
+            counts['ev_dropped_phase'] += 1
+            return
+        if io.published is not None and stamp <= io.published[0]:
+            counts['ev_dropped_order'] += 1
+            return
+        capture_local = px4.timesync.fc_to_local_us(stamp) if px4.imu_time == 'fc' else stamp
+        if capture_local is None:
+            counts['ev_without_timesync'] += 1
+            capture_local = local_us()
+        px4.send_odometry(ev, capture_local)
+        io.published = (stamp, float(ev['position'][0]), float(ev['position'][1]))
+        counts['ev_sent'] += 1
+        position = ev['position']
+        ev_log.write('{},{},{},{},{},{},{},{},{}\n'.format(stamp, clock(), px4_now[0], capture_local,
+                                                         ev['reset_counter'], position[0], position[1], position[2],
+                                                         max(ev['position_variance'])))
 
     host = GeovinsHost(core, client, out, clock, settings['stop_phases'], int(settings['output_max_age_ms']) * 1000,
                        float(settings.get('variance_floor', 1e-4)), send=send_ev)
+    io = SupervisorIO(host, core, clock, send_desktop, int(settings['health_max_age_ms']) * 1000)
+    supervisor = supervisor_module.MissionSupervisor(sup_opt, transport, io)
+    px4_now = [0]
+
+    imu_log = (out / 'imu.csv').open('x', buffering=1 << 16)
+    imu_log.write('fc_time_us,gx,gy,gz,ax,ay,az\n')   # body FLU, as fed to the filter
+
+    def on_imu(sample):
+        imu_stats.add(sample['fc_time_us'])
+        flu = imu_flu(sample)
+        imu_log.write('{},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g}\n'.format(sample['fc_time_us'], *flu[1:]))
+        px4_now[0] = max(px4_now[0], sample['fc_time_us'])
+        clock.sync(sample['fc_time_us'])
+        host.on_imu(flu)
+        counts['imu'] += 1
+    px4.on_imu(on_imu)
+
     servers = [listen(settings['listen_address'], int(settings['control_port'])),
                listen(settings['listen_address'], int(settings['image_port']))]
     print('READY control={} image={}'.format(settings['control_port'], settings['image_port']), flush=True)
@@ -183,11 +322,14 @@ def run(flight, out, device):
         raise RuntimeError('; '.join(problems))
     link.send_json(control, b'R', dict(matcher=info, configuration=flight['configuration'],
                                        native=str(session.binary), image_codec=link.IMAGE_CODEC))
+    with send_lock:
+        for kind, payload in pending_desktop:
+            link.send(control, kind, payload)
+    del pending_desktop[:]
 
     done = threading.Event()
-    events = deque()
+    rx = deque()
     errors = []
-    counts = dict(imu=0, image_received=0, image_replaced=0, image_taken=0)
     slot = [None]
     slot_lock = threading.Lock()
 
@@ -195,18 +337,22 @@ def run(flight, out, device):
         try:
             while True:
                 kind, payload = link.recv(control)
-                if kind == b'I':
-                    values = link.IMU.unpack(payload)
-                    clock.sync(values[0])
-                    host.on_imu([values[1] / 1e6] + list(values[2:]))
-                    counts['imu'] += 1
-                elif kind in (b'P', b'S'):
-                    events.append((kind, payload.decode()))
-                elif kind == b'E':
+                if kind == b'E':
                     break
         except Exception as exc:   # a closed connection ends the flight
             errors.append('control: ' + repr(exc))
         finally:
+            done.set()
+
+    def px4_reader():
+        def keep(msg):
+            counts['mavlink_rx'] += 1
+            rx.append(msg)
+        try:
+            while not done.is_set():
+                px4.service(timeout_s=0.05, handler=keep)
+        except Exception as exc:
+            errors.append('px4 link: ' + repr(exc))
             done.set()
 
     def image_reader():
@@ -227,38 +373,65 @@ def run(flight, out, device):
             if not done.wait(1.):   # the desktop closes the image connection right after the end message
                 errors.append('image: ' + repr(exc))
 
-    sent = dict(status=None, time=0., failure=False)
+    sent = dict(status=None, time=0., failure=False, result=False, cleanup=False)
 
     def report():
         core_state = core.state
         status = (int(core_state['stamp_us']) if core_state is not None else 0, bool(core.geographic_initialized),
                   int(core.reset_counter), host.future is not None, bool(host.failed), host.error,
                   core.errors[-1] if core.errors else None, list(core.last_sent) if core.last_sent else None,
-                  bool(core.stopped))
+                  bool(core.stopped), supervisor.machine.state)
         now = time.monotonic()
         if status != sent['status'] or now - sent['time'] >= .1:
             names = ('stamp_us', 'geographic_initialized', 'reset_counter', 'matcher_busy', 'failed', 'error',
-                     'joint_error', 'last_sent', 'stopped')
+                     'joint_error', 'last_sent', 'stopped', 'mission_state')
             with send_lock:
                 link.send_json(control, b'Q', dict(zip(names, status), board_now_us=clock(),
-                                                   init_attempts=core.init_attempts))
+                                                   init_attempts=core.init_attempts, px4_now_us=px4_now[0]))
             sent.update(status=status, time=now)
         if host.failed and not sent['failure']:
             with send_lock:
                 link.send_json(control, b'X', dict(error=host.error))
             sent['failure'] = True
+        if supervisor.cleanup_deadline is not None and not sent['cleanup']:
+            with send_lock:
+                link.send_json(control, b'G', dict(remaining_wall_s=supervisor.cleanup_deadline - time.monotonic()))
+            sent['cleanup'] = True
+        if supervisor.finished and not sent['result']:
+            result = supervisor.finish()
+            with send_lock:
+                link.send_json(control, b'D', result)
+            sent['result'] = True
 
     threads = [threading.Thread(target=control_reader, name='control_reader', daemon=True),
-               threading.Thread(target=image_reader, name='image_reader', daemon=True)]
+               threading.Thread(target=image_reader, name='image_reader', daemon=True),
+               threading.Thread(target=px4_reader, name='px4_reader', daemon=True)]
     wall0 = time.monotonic()
     for thread in threads:
         thread.start()
+    next_tick = next_sync = next_streams = 0.
+    streams_until = None   # request the streams every 2 s until 20 s after PX4's first heartbeat
     try:
         while not done.is_set():
+            while rx:
+                supervisor.on_mavlink(rx.popleft())
+            now = time.monotonic()
+            if now >= next_sync:
+                px4.send_timesync_request()
+                next_sync = now + 1. / float(px4_settings['timesync_hz'])
+            if streams_until is None and px4.counts.get('HEARTBEAT'):
+                streams_until = now + 20.
+            if now >= next_streams and (streams_until is None or now < streams_until):
+                for message_name, rate in sorted(supervisor_module.STREAMS.items()):
+                    px4.set_message_interval(getattr(px4.mavutil.mavlink, 'MAVLINK_MSG_ID_' + message_name), rate)
+                px4.set_message_interval(px4.mavutil.mavlink.MAVLINK_MSG_ID_HIGHRES_IMU,
+                                         float(px4_settings['imu_rate_hz']))
+                next_streams = now + 2.
+            if now >= next_tick:
+                supervisor.tick()
+                phase[0] = supervisor.machine.state
+                next_tick = now + .05
             host.idle()
-            while events:
-                kind, text = events.popleft()
-                (host.on_mission_event if kind == b'P' else host.on_seed)(text)
             with slot_lock:
                 frame, slot[0] = slot[0], None
             if frame is not None:
@@ -275,14 +448,24 @@ def run(flight, out, device):
         except OSError:
             pass
     done.set()
+    if not sent['result']:
+        try:
+            supervisor.finish()
+        except Exception as exc:
+            errors.append('supervisor finish: ' + repr(exc))
     host.finish(float(settings['matcher_timeout_s']))
+    ev_log.close()
+    imu_log.close()
     summary = dict(flight_id=flight['flight_id'], configuration=flight['configuration'], route_id=flight['route_id'],
                    device=device, wall_s=time.monotonic() - wall0, matcher=info, link=counts,
+                   px4_link=dict(imu=imu_stats.summary(), timesync=px4.timesync.summary(),
+                                 fc_timesync_requests_answered=px4.fc_timesync_answered,
+                                 imu_without_timesync=px4.imu_without_sync, messages=dict(px4.counts)),
                    real_time_factor=clock.real_time_factor(), max_output_age_ms=settings['output_max_age_ms'],
                    imu=dict(host.intake.stats(), fed_to_filter=host.fed), host=host.counts,
                    initialized_sim_us=host.initialized_us, link_errors=errors, failed=host.failed, error=host.error,
                    reset_counter=core.reset_counter, init_attempts=core.init_attempts, core_errors=list(core.errors),
-                   seed_heading_offset_rad=core.seed_yaw_offset,
+                   seed_heading_offset_rad=core.seed_yaw_offset, mission=supervisor.result_payload,
                    platform=dict(python=sys.version.split()[0], host=os.uname()[1], machine=os.uname()[4]))
     host.close()
     client.close(process)
@@ -291,8 +474,8 @@ def run(flight, out, device):
             sock.close()
         except OSError:
             pass
-    (out / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n')
-    print(json.dumps(summary, indent=2), flush=True)
+    (out / 'summary.json').write_text(json.dumps(summary, indent=2, default=str) + '\n')
+    print(json.dumps(summary, indent=2, default=str), flush=True)
     return 1 if host.failed else 0
 
 

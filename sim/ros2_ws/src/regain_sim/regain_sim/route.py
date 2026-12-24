@@ -3,19 +3,18 @@
 Phases: WARMUP -> TAKEOFF -> ROUTE_AUX_WARMUP (GNSS hold) -> ROUTE_HANDOVER -> ROUTE
 -> LAND_EV_WARMUP -> LAND_HANDOVER -> LAND -> DONE, or FAILED.
 """
-from __future__ import annotations
 
 import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
+from typing import Sequence, Tuple
 
 
-Pair = tuple[float, float]
+Pair = Tuple[float, float]
 
 
-def _finite_pair(values: Sequence[float], name: str) -> Pair:
+def _finite_pair(values: 'Sequence[float]', name: 'str') -> 'Pair':
     if len(values) != 2:
         raise ValueError(f"{name} must contain two values")
     pair = float(values[0]), float(values[1])
@@ -24,7 +23,7 @@ def _finite_pair(values: Sequence[float], name: str) -> Pair:
     return pair
 
 
-def _positive(value: float, name: str) -> float:
+def _positive(value: 'float', name: 'str') -> 'float':
     result = float(value)
     if not math.isfinite(result) or result <= 0.0:
         raise ValueError(f"{name} must be positive and finite")
@@ -33,18 +32,18 @@ def _positive(value: float, name: str) -> float:
 
 @dataclass(frozen=True)
 class MissionRoute:
-    route_id: str
-    absolute_waypoints_enu_m: tuple[Pair, ...]
-    altitude_takeoff_relative_m: float
-    speed_m_s: float
+    route_id: 'str'
+    absolute_waypoints_enu_m: 'tuple[Pair, ...]'
+    altitude_takeoff_relative_m: 'float'
+    speed_m_s: 'float'
 
 
 def load_route(
-    path: Path,
+    path: 'Path',
     *,
-    altitude_m: float = 200.0,
-    speed_m_s: float = 10.0,
-) -> MissionRoute:
+    altitude_m: 'float' = 200.0,
+    speed_m_s: 'float' = 10.0,
+) -> 'MissionRoute':
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     start = _finite_pair(payload["route_start_enu_m"], "route_start_enu_m")
     waypoints = tuple(
@@ -79,24 +78,24 @@ class MissionStateMachine:
         "DONE",
     )
 
-    def __init__(self) -> None:
+    def __init__(self) -> 'None':
         self.state = "WARMUP"
-        self.failure: str | None = None
-        self.route_started_sim_s: float | None = None
-        self.route_finished_sim_s: float | None = None
+        self.failure: 'str | None' = None
+        self.route_started_sim_s: 'float | None' = None
+        self.route_finished_sim_s: 'float | None' = None
 
     @property
-    def route_elapsed_sim_s(self) -> float | None:
+    def route_elapsed_sim_s(self) -> 'float | None':
         if self.route_started_sim_s is None or self.route_finished_sim_s is None:
             return None
         return self.route_finished_sim_s - self.route_started_sim_s
 
-    def on_armed(self) -> None:
+    def on_armed(self) -> 'None':
         if self.state != "WARMUP":
             raise RuntimeError(f"cannot arm from {self.state}")
         self.state = "TAKEOFF"
 
-    def on_takeoff_reached(self, *, sim_time_s: float) -> None:
+    def on_takeoff_reached(self, *, sim_time_s: 'float') -> 'None':
         if self.state != "TAKEOFF":
             raise RuntimeError(f"cannot complete takeoff from {self.state}")
         timestamp = float(sim_time_s)
@@ -104,12 +103,12 @@ class MissionStateMachine:
             raise ValueError("sim_time_s must be finite and non-negative")
         self.state = "ROUTE_AUX_WARMUP"
 
-    def confirm_route_aux_warmup(self) -> None:
+    def confirm_route_aux_warmup(self) -> 'None':
         if self.state != "ROUTE_AUX_WARMUP":
             raise RuntimeError(f"cannot confirm route aux warmup from {self.state}")
         self.state = "ROUTE_HANDOVER"
 
-    def confirm_route_handover(self, *, sim_time_s: float) -> None:
+    def confirm_route_handover(self, *, sim_time_s: 'float') -> 'None':
         if self.state != "ROUTE_HANDOVER":
             raise RuntimeError(f"cannot confirm route handover from {self.state}")
         timestamp = float(sim_time_s)
@@ -118,7 +117,7 @@ class MissionStateMachine:
         self.route_started_sim_s = timestamp
         self.state = "ROUTE"
 
-    def on_route_complete(self, *, sim_time_s: float) -> None:
+    def on_route_complete(self, *, sim_time_s: 'float') -> 'None':
         if self.state != "ROUTE" or self.route_started_sim_s is None:
             raise RuntimeError("route is not active")
         timestamp = float(sim_time_s)
@@ -127,24 +126,24 @@ class MissionStateMachine:
         self.route_finished_sim_s = timestamp
         self.state = "LAND_EV_WARMUP"
 
-    def confirm_land_ev_warmup(self) -> None:
+    def confirm_land_ev_warmup(self) -> 'None':
         if self.state != "LAND_EV_WARMUP":
             raise RuntimeError(f"cannot confirm land EV warmup from {self.state}")
         self.state = "LAND_HANDOVER"
 
-    def confirm_land_handover(self) -> None:
+    def confirm_land_handover(self) -> 'None':
         if self.state != "LAND_HANDOVER":
             raise RuntimeError(f"cannot confirm land handover from {self.state}")
         self.state = "LAND"
 
-    def abort(self, reason: str) -> None:
+    def abort(self, reason: 'str') -> 'None':
         if self.state in {"DONE", "LAND"}:
             return
         if self.failure is None:
             self.failure = str(reason)
         self.state = "FAILED"
 
-    def on_landed(self) -> None:
+    def on_landed(self) -> 'None':
         if self.state != "LAND":
             raise RuntimeError(f"cannot finish landing from {self.state}")
         self.state = "DONE"

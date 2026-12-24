@@ -89,6 +89,101 @@ def packet_summary(path, begin_s=None, end_s=None):
     return total
 
 
+FUSION_FLAGS = ('cs_gnss_pos', 'cs_gps_hgt', 'cs_ev_pos', 'cs_ev_vel', 'cs_ev_yaw', 'cs_baro_hgt',
+                'cs_inertial_dead_reckoning')
+
+
+def px4_log(runtime):
+    """PX4's flight log of a SITL flight (``px4-rootfs/log/<date>/<time>.ulg``), or None."""
+    logs = sorted(Path(runtime).glob('px4-rootfs/log/*/*.ulg'))
+    return logs[-1] if logs else None
+
+
+def px4_log_estimator(ulg):
+    """EKF2 position and height resets (vehicle_local_position reset counters and deltas) and the source flag changes
+    (estimator_status_flags) from PX4's flight log; PX4 time in seconds (the simulation time in SITL). MAVLink
+    carries neither, so they are read after the flight. Needs pyulog (build/sim/python)."""
+    from pyulog import ULog
+    log = ULog(str(ulg), ['vehicle_local_position', 'estimator_status_flags'])
+    out = dict(log=str(ulg), resets=[], fusion=[])
+    for data in log.data_list:
+        d = data.data
+        if data.name == 'vehicle_local_position' and data.multi_id == 0:
+            t = d['timestamp'] / 1e6
+            for i in range(1, len(t)):
+                xy = d['xy_reset_counter'][i] != d['xy_reset_counter'][i - 1]
+                z = d['z_reset_counter'][i] != d['z_reset_counter'][i - 1]
+                if xy or z:
+                    out['resets'].append(dict(sim_time_s=float(t[i]), changed=[k for k, v in (('xy', xy), ('z', z))
+                                                                                 if v],
+                                              delta_xy_m=[float(d['delta_xy[0]'][i]), float(d['delta_xy[1]'][i])],
+                                              delta_z_m=float(d['delta_z'][i])))
+            out['local_z'] = (t, -d['z'])
+        elif data.name == 'estimator_status_flags' and data.multi_id == 0:
+            t = d['timestamp'] / 1e6
+            for name in FUSION_FLAGS:
+                values = d[name]
+                for i in range(len(t)):
+                    if i == 0 or values[i] != values[i - 1]:
+                        out['fusion'].append(dict(sim_time_s=float(t[i]), flag=name, value=bool(values[i])))
+    out['fusion'].sort(key=lambda r: r['sim_time_s'])
+    return out
+
+
+def altitude_continuity(local_z, start_s, end_s):
+    """Largest step of PX4's local height between consecutive samples in [start, end] (resets included)."""
+    if local_z is None:
+        return None
+    t, up = local_z
+    window = (t >= start_s) & (t <= end_s)
+    if window.sum() < 2:
+        return None
+    steps = np.abs(np.diff(up[window]))
+    return dict(max_step_m=float(steps.max()), up_change_m=float(up[window][-1] - up[window][0]))
+
+
+def imu_check(board_imu_csv, gazebo_imu_csv, begin_s=None, end_s=None):
+    """The IMU the board received from PX4 (HIGHRES_IMU turned to body FLU) against the Gazebo IMU at the same sample
+    times: per-axis mean and RMS difference (gyro rad/s, accel m/s^2). A wrong axis would differ by twice the signal."""
+    board = np.genfromtxt(str(board_imu_csv), delimiter=',', names=True)
+    gz = np.genfromtxt(str(gazebo_imu_csv), delimiter=',', names=True)
+    if board.size < 2 or gz.size < 2:
+        return None
+    tb, tg = board['fc_time_us'].astype(np.int64), gz['timestamp_sample_us'].astype(np.int64)
+    keep = np.ones(len(tb), bool)
+    if begin_s is not None:
+        keep &= tb >= begin_s * 1e6
+    if end_s is not None:
+        keep &= tb <= end_s * 1e6
+    order = np.argsort(tg)
+    tg = tg[order]
+    i = np.searchsorted(tg, tb).clip(0, len(tg) - 1)
+    matched = keep & (tg[i] == tb)
+    axes = ('gx', 'gy', 'gz', 'ax', 'ay', 'az')
+    out = dict(board_samples=int(keep.sum()), matched=int(matched.sum()))
+    if matched.sum() < 10:
+        return out
+    for axis in axes:
+        diff = board[axis][matched] - gz[axis][order][i[matched]]
+        signal = gz[axis][order][i[matched]]
+        out[axis] = dict(mean_diff=float(diff.mean()), rms_diff=float(np.sqrt(np.mean(diff ** 2))),
+                         rms_signal=float(np.sqrt(np.mean(signal ** 2))))
+    return out
+
+
+def ev_latency(ev_csv, begin_s=None, end_s=None):
+    """Age of every external-vision output when the board sent it to PX4: PX4's newest IMU time minus the capture time
+    of the camera frame behind it (both PX4 clock), in ms."""
+    rows = read_csv(ev_csv)
+    age = np.array([(int(r['px4_now_us']) - int(r['timestamp_sample_us'])) / 1e3 for r in rows
+                    if (begin_s is None or int(r['timestamp_sample_us']) >= begin_s * 1e6)
+                    and (end_s is None or int(r['timestamp_sample_us']) <= end_s * 1e6)])
+    if not len(age):
+        return dict(sent=0)
+    return dict(sent=int(len(age)), median_ms=float(np.median(age)), p95_ms=float(np.percentile(age, 95)),
+                max_ms=float(age.max()))
+
+
 def phase_times(events_csv):
     """First simulation time (s) of every mission phase of a flight."""
     from regain.recording import read_event_records
@@ -99,17 +194,23 @@ def phase_times(events_csv):
     return times
 
 
-def fallback_summary(mission, fallback, phases, estimates_csv, truth_csv):
-    """GNSS fallback: time until EKF2 fused GNSS, PX4's position and height resets, the estimate error when it
+def fallback_summary(mission, fallback, phases, estimates_csv, truth_csv, estimator_log=None):
+    """GNSS fallback: time until the supervisor confirmed GNSS (MAVLink) and until EKF2 fused it (PX4's flight log),
+    PX4's position and height resets and its height continuity until the landing command, the estimate error when it
     started, and the vehicle's movement (truth) until the landing command. Evaluation only."""
     switches = mission.get('ekf2_source_switches') or {}
     start = float(fallback['sim_s'])
     fused = switches.get('landing_gnss_fused_sim_s')
-    resets = [r for r in switches.get('estimate_resets') or [] if r.get('sim_time_s', -1) >= start]
+    log = estimator_log or {}
+    resets = [r for r in log.get('resets', []) if r['sim_time_s'] >= start]
+    gnss_on = [r['sim_time_s'] for r in log.get('fusion', []) if r['flag'] == 'cs_gnss_pos' and r['value']
+               and r['sim_time_s'] >= start]
     out = dict(trigger=fallback.get('trigger'), started_sim_s=start, route_elapsed_s=fallback.get('route_elapsed_s'),
-               gnss_fused_after_s=(float(fused) - start) if fused is not None else None,
+               gnss_confirmed_after_s=(float(fused) - start) if fused is not None else None,
+               ekf2_gnss_fused_after_s=(gnss_on[0] - start) if gnss_on else None,
                resets=[dict(sim_time_s=r['sim_time_s'], changed=r['changed'],
                             delta_xy_m=float(np.hypot(*r['delta_xy_m'])), delta_z_m=r['delta_z_m']) for r in resets])
+    out['px4_height'] = altitude_continuity(log.get('local_z'), start, phases.get('LAND', start + 120.))
     if not Path(truth_csv).is_file():
         return out
     tt, txyz = truth_positions(truth_csv)
@@ -172,12 +273,33 @@ def score_flight(out):
         xyz = np.array([[float(r[k]) for k in ('east_m', 'north_m', 'up_m')] for r in rows]).reshape(-1, 3)
         summary['route_position'] = position_error(times, xyz, scoring / 'ground_truth.csv', begin, end)
         summary['estimates_sent'] = len(rows)
+    ulg = px4_log(runtime)
+    estimator_log = None
+    if ulg is not None:
+        try:
+            estimator_log = px4_log_estimator(ulg)
+        except ImportError:
+            summary['px4_log'] = 'pyulog missing (scripts/build_sim.sh)'
+    if estimator_log is not None:
+        flights = [r for r in estimator_log['resets'] if begin is not None and r['sim_time_s'] >= begin
+                   and (end is None or r['sim_time_s'] <= end)]
+        summary['px4_route_resets'] = flights
+        summary['px4_fusion_changes'] = [r for r in estimator_log['fusion'] if r['flag'] != 'cs_inertial_dead_reckoning'
+                                         or r['value']]
+        if begin is not None:
+            summary['px4_route_height'] = altitude_continuity(estimator_log.get('local_z'), begin,
+                                                              end if end is not None else begin + 1e4)
     fallback = (mission.get('ekf2_source_switches') or {}).get('gnss_fallback')
     if fallback is not None:
         summary['gnss_fallback'] = fallback_summary(mission, fallback, phases, board / 'estimates.csv',
-                                                    scoring / 'ground_truth.csv')
+                                                    scoring / 'ground_truth.csv', estimator_log)
+    if (board / 'ev.csv').is_file():
+        summary['ev_latency_route'] = ev_latency(board / 'ev.csv', begin, end)
+    if (board / 'imu.csv').is_file() and (scoring / 'gazebo_imu.csv').is_file():
+        summary['imu_vs_gazebo'] = imu_check(board / 'imu.csv', scoring / 'gazebo_imu.csv')
     if (board / 'summary.json').is_file():
         host = json.loads((board / 'summary.json').read_text())
+        summary['px4_link'] = host.get('px4_link')
         summary['board'] = {k: host.get(k) for k in ('failed', 'error', 'host', 'link', 'real_time_factor',
                                                      'init_attempts', 'core_errors', 'link_errors', 'wall_s')}
     summary['processes'] = dict(launcher=launch.get('processes'), launcher_returncode=launch.get('returncode'),

@@ -20,7 +20,14 @@ kind      direction  payload
 ``V``     b -> d     JSON external-vision output ``{'ev': ..., 'board_now_us': ...}``
 ``Q``     b -> d     JSON host status (after events and at least every 0.1 s)
 ``X``     b -> d     JSON host failure
+``M``     b -> d     mission event JSON of the board's supervisor (GeoVINS† MAVLink flights)
+``G``     b -> d     JSON ``remaining_wall_s`` of a landing after an abort (board supervisor)
+``D``     b -> d     JSON mission result (board supervisor), once
 ========  =========  ==============================================================================
+
+``I``, ``P``, ``S`` and ``V`` belong to the 2D-rigid REGAIN closed loop (``drivers/closedloop``), whose desktop relay
+still forwards the IMU and publishes the external vision. GeoVINS† flights use ``C``, ``R``, ``Q``, ``X``, ``M``,
+``G``, ``D`` and ``E``: the board talks to PX4 itself over MAVLink.
 
 Python 3.6 compatible (the board side runs on JetPack 4.6).
 """

@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
 """Simulated GNSS receiver: ground truth plus the Gauss-Markov bias, sent to PX4 as MAVLink HIL_GPS.
 
-Fixes are sent in the phases allowed by ``phases.GnssPhases`` (all phases in a
-recording flight, every phase except ROUTE in a closed-loop flight). Writes to
+Fixes are sent in the phases allowed by ``phases.GnssPhases`` (``closed_loop_route_gnss`` in
+configs/sim/gnss.json). It talks to PX4 over MAVLink only. Writes to
 the scoring folder only:
 
 - ``gnss_bias.jsonl``: one row per bias sample (sent or suppressed), with the
   truth and transmitted positions of sent fixes.
-- ``gnss_bridge_events.jsonl``: start/stop, phase changes, PX4's decoded GNSS
-  fixes and EKF2 source flags.
+- ``gnss_bridge_events.jsonl``: start/stop and phase changes.
 """
 import argparse
 import json
-import math
 from pathlib import Path
-import time
 
 from gnss_model import BiasClock, GnssErrorModel
 from phases import GnssPhases, MODES
@@ -47,7 +44,6 @@ def main():
     from rclpy.node import Node
     from rclpy.qos import qos_profile_sensor_data
     from std_msgs.msg import String
-    from px4_msgs.msg import EstimatorStatusFlags, SensorGps
     from regain_sim.geodesy import GeodeticOrigin
     from regain_sim.hil_gps import HIL_GPS_FIELDS, hil_gps_fields
     from regain_sim.topics import GROUND_TRUTH, MISSION_EVENTS, mission_event_qos
@@ -74,9 +70,6 @@ def main():
                                                    source_component=int(link_config["component_id"]))
             self.create_subscription(Odometry, GROUND_TRUTH, self.on_truth, qos_profile_sensor_data)
             self.create_subscription(String, MISSION_EVENTS, self.on_phase, mission_event_qos())
-            self.create_subscription(SensorGps, "/fmu/out/vehicle_gps_position", self.on_gps, qos_profile_sensor_data)
-            self.create_subscription(EstimatorStatusFlags, "/fmu/out/estimator_status_flags", self.on_flags,
-                                     qos_profile_sensor_data)
             row(evidence, event="started", mode=args.mode, route_gnss=route_gnss, seed=args.seed, seed_source="argument",
                 truth_derived=False, sigma_enu_m=model.sigma_enu_m.tolist(), tau_s=model.tau_s,
                 rate_hz=1e6 / model.period_us, eph_m=model.eph_m, epv_m=model.epv_m, transport="mavlink_hil_gps")
@@ -114,22 +107,6 @@ def main():
             self.link.mav.hil_gps_send(*payload.values())
             self.sent += 1
             row(self.stream, **common, truth_enu_m=truth, transmitted_enu_m=biased, hil_gps=payload)
-
-        def on_gps(self, msg):
-            values = (float(msg.latitude_deg), float(msg.longitude_deg), float(msg.altitude_msl_m),
-                      float(msg.eph), float(msg.epv))
-            if all(math.isfinite(x) for x in values):
-                row(self.evidence, event="px4_gps", phase=gates.phase, receipt_sim_us=self.now_us(),
-                    host_monotonic_ns=time.monotonic_ns(), timestamp_us=int(msg.timestamp),
-                    timestamp_sample_us=int(msg.timestamp_sample), latitude_deg=values[0], longitude_deg=values[1],
-                    altitude_msl_m=values[2], eph_m=values[3], epv_m=values[4], fix_type=int(msg.fix_type),
-                    device_id=int(msg.device_id))
-
-        def on_flags(self, msg):
-            row(self.evidence, event="ekf2_flags", phase=gates.phase, receipt_sim_us=self.now_us(),
-                timestamp_us=int(msg.timestamp), gnss_position=bool(msg.cs_gnss_pos),
-                gnss_height=bool(msg.cs_gps_hgt), ev_position=bool(msg.cs_ev_pos),
-                ev_height=bool(msg.cs_ev_hgt), dead_reckoning=bool(msg.cs_inertial_dead_reckoning))
 
     args.score_dir.mkdir(parents=True, exist_ok=True)
     rclpy.init(args=ros_args)
