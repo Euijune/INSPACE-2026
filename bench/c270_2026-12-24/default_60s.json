@@ -1,0 +1,92 @@
+{
+  "device": "/dev/video0",
+  "requested": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30.0,
+    "format": "MJPG"
+  },
+  "decoded_shape": [
+    720,
+    1280,
+    3
+  ],
+  "seconds": 60.0,
+  "frames": 1791,
+  "rate_hz": 29.990206605884158,
+  "interval_ms": {
+    "n": 1790,
+    "mean": 33.34421843575421,
+    "std": 1.8793273243241089,
+    "min": 31.991000000004988,
+    "p50": 32.01799999999366,
+    "p95": 36.005999999986216,
+    "max": 36.04300000000649
+  },
+  "intervals_over_1_5x": 0,
+  "driver_to_app_ms": {
+    "n": 1791,
+    "mean": 28.207515257397283,
+    "std": 1.2833654904367462,
+    "min": 28.028745999989724,
+    "p50": 28.083284999979696,
+    "p95": 28.138302499996826,
+    "max": 51.57493999999474
+  },
+  "decode_ms": {
+    "n": 1791,
+    "mean": 20.078645695142278,
+    "std": 2.1425568940391773,
+    "min": 17.38979900000004,
+    "p50": 18.93552399999976,
+    "p95": 23.459488000000306,
+    "max": 42.814050000004045
+  },
+  "jpeg_kib": {
+    "n": 1791,
+    "mean": 88.98392570491346,
+    "std": 1.440892275131301,
+    "min": 74.56640625,
+    "p50": 89.23828125,
+    "p95": 89.740234375,
+    "max": 90.8125
+  },
+  "image_mean": {
+    "n": 1791,
+    "mean": 105.51460543054132,
+    "std": 3.0121433748167177,
+    "min": 56.66638744212963,
+    "p50": 106.1572999855324,
+    "p95": 106.70974446614584,
+    "max": 107.14476092303241
+  },
+  "controls_before": {
+    "brightness": 128,
+    "contrast": 32,
+    "saturation": 32,
+    "white_balance_temperature_auto": 1,
+    "gain": 8,
+    "power_line_frequency": 2,
+    "white_balance_temperature": 0,
+    "sharpness": 24,
+    "backlight_compensation": 1,
+    "exposure_auto": 3,
+    "exposure_absolute": 156,
+    "exposure_auto_priority": 1
+  },
+  "controls_after": {
+    "brightness": 128,
+    "contrast": 32,
+    "saturation": 32,
+    "white_balance_temperature_auto": 1,
+    "gain": 8,
+    "power_line_frequency": 2,
+    "white_balance_temperature": 0,
+    "sharpness": 24,
+    "backlight_compensation": 1,
+    "exposure_auto": 3,
+    "exposure_absolute": 156,
+    "exposure_auto_priority": 1
+  },
+  "set": []
+}
