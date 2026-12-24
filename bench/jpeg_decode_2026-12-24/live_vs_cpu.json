@@ -1,0 +1,82 @@
+{
+  "nvv4l2decoder_BGRx": {
+    "frames": 592,
+    "rate_hz": 29.568284384012628,
+    "capture_to_app_ms": {
+      "n": 587,
+      "mean": 101.3623207120954,
+      "p50": 101.320147,
+      "p95": 102.8435047,
+      "max": 104.210854
+    },
+    "interval_ms": {
+      "n": 591,
+      "mean": 33.333332999999996,
+      "p50": 33.333332999999854,
+      "p95": 33.33333300000163,
+      "max": 33.33333300000163
+    },
+    "process_cpu_percent": 16.660801404547097,
+    "state": "<enum GST_STATE_CHANGE_ASYNC of type Gst.StateChangeReturn>"
+  },
+  "nvv4l2decoder_GRAY8": {
+    "frames": 592,
+    "rate_hz": 29.560101625288727,
+    "capture_to_app_ms": {
+      "n": 587,
+      "mean": 100.75369935945486,
+      "p50": 100.753445,
+      "p95": 102.2346722,
+      "max": 102.574767
+    },
+    "interval_ms": {
+      "n": 591,
+      "mean": 33.333333,
+      "p50": 33.333332999999854,
+      "p95": 33.33333300000163,
+      "max": 33.33333300000163
+    },
+    "process_cpu_percent": 11.50915206701294,
+    "state": "<enum GST_STATE_CHANGE_ASYNC of type Gst.StateChangeReturn>"
+  },
+  "jpegdec_BGRx": {
+    "frames": 592,
+    "rate_hz": 29.59531045880378,
+    "capture_to_app_ms": {
+      "n": 587,
+      "mean": 78.24975599659284,
+      "p50": 78.023228,
+      "p95": 80.4265419,
+      "max": 83.616039
+    },
+    "interval_ms": {
+      "n": 591,
+      "mean": 33.333333,
+      "p50": 33.333332999999854,
+      "p95": 33.33333300000163,
+      "max": 33.33333300000163
+    },
+    "process_cpu_percent": 57.82164455950933,
+    "state": "<enum GST_STATE_CHANGE_ASYNC of type Gst.StateChangeReturn>"
+  },
+  "jpegdec_GRAY8": {
+    "frames": 593,
+    "rate_hz": 29.611985388706383,
+    "capture_to_app_ms": {
+      "n": 588,
+      "mean": 67.7279028877551,
+      "p50": 67.78787399999999,
+      "p95": 69.3332751,
+      "max": 70.406437
+    },
+    "interval_ms": {
+      "n": 592,
+      "mean": 33.333333,
+      "p50": 33.333332999999854,
+      "p95": 33.33333300000163,
+      "max": 33.33333300000163
+    },
+    "process_cpu_percent": 25.177864764756656,
+    "state": "<enum GST_STATE_CHANGE_ASYNC of type Gst.StateChangeReturn>"
+  }
+}

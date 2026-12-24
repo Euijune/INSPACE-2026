@@ -1,0 +1,37 @@
+{
+  "gstreamer": "GStreamer 1.14.5",
+  "nvjpegdec_BGRx": {
+    "error": "gstbasesrc.c(3055): gst_base_src_loop (): /GstPipeline:pipeline0/GstAppSrc:src:\nstreaming stopped, reason error (-5)"
+  },
+  "nvjpegdec_GRAY8": {
+    "error": "gstbasesrc.c(3055): gst_base_src_loop (): /GstPipeline:pipeline1/GstAppSrc:src:\nstreaming stopped, reason error (-5)"
+  },
+  "nvv4l2decoder_BGRx": {
+    "ms": {
+      "n": 295,
+      "mean": 9.272343247453984,
+      "p50": 9.19404499995835,
+      "p95": 9.994952699844362,
+      "max": 12.173354999958974
+    },
+    "shape": [
+      720,
+      1280,
+      4
+    ]
+  },
+  "nvv4l2decoder_GRAY8": {
+    "ms": {
+      "n": 295,
+      "mean": 7.757050454228639,
+      "p50": 7.612130999859801,
+      "p95": 8.571623900002123,
+      "max": 9.558665999975346
+    },
+    "shape": [
+      720,
+      1280,
+      1
+    ]
+  }
+}

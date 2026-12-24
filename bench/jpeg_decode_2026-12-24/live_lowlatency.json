@@ -1,0 +1,42 @@
+{
+  "nvv4l2decoder_BGRx": {
+    "frames": 592,
+    "rate_hz": 29.56376653982124,
+    "capture_to_app_ms": {
+      "n": 587,
+      "mean": 100.17550273764907,
+      "p50": 100.040199,
+      "p95": 101.77659369999999,
+      "max": 103.254546
+    },
+    "interval_ms": {
+      "n": 591,
+      "mean": 33.333333,
+      "p50": 33.333332999999854,
+      "p95": 33.33333300000163,
+      "max": 33.33333300000163
+    },
+    "process_cpu_percent": 16.848853663451866,
+    "state": "<enum GST_STATE_CHANGE_ASYNC of type Gst.StateChangeReturn>"
+  },
+  "nvv4l2decoder_GRAY8": {
+    "frames": 592,
+    "rate_hz": 29.56055151494867,
+    "capture_to_app_ms": {
+      "n": 587,
+      "mean": 99.28884382793868,
+      "p50": 99.276947,
+      "p95": 100.7634346,
+      "max": 101.168129
+    },
+    "interval_ms": {
+      "n": 591,
+      "mean": 33.333333,
+      "p50": 33.333332999999854,
+      "p95": 33.33333300000163,
+      "max": 33.33333300000163
+    },
+    "process_cpu_percent": 11.397925655567686,
+    "state": "<enum GST_STATE_CHANGE_ASYNC of type Gst.StateChangeReturn>"
+  }
+}
