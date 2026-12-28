@@ -21,4 +21,6 @@ export REGAIN_SIM_PYTHON
 export PATH="$(dirname "$REGAIN_SIM_PYTHON"):$PATH"
 export PYTHONPATH="$REGAIN_ROOT/build/sim/python:$REGAIN_ROOT${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONDONTWRITEBYTECODE=1
+# Camera images (2.76 MB) through shared memory instead of UDP fragments (see the profile).
+export FASTRTPS_DEFAULT_PROFILES_FILE="${FASTRTPS_DEFAULT_PROFILES_FILE:-$REGAIN_ROOT/sim/launch/fastdds_shm.xml}"
 unset _regain_sim_root _regain_nounset
