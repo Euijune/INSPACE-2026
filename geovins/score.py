@@ -165,7 +165,7 @@ def imu_check(board_imu_csv, gazebo_imu_csv, begin_s=None, end_s=None):
         return out
     previous = (i - 1).clip(0)
     for axis in axes:
-        # PX4's vehicle_imu at IMU_INTEG_RATE 250 averages the newest two Gazebo samples
+        # PX4 integrates trapezoidally (Integrator.hpp): one 4 ms interval = mean of the newest and the previous sample
         signal = (gz[axis][order][i[matched]] + gz[axis][order][previous[matched]]) / 2.
         diff = board[axis][matched] - signal
         out[axis] = dict(mean_diff=float(diff.mean()), rms_diff=float(np.sqrt(np.mean(diff ** 2))),

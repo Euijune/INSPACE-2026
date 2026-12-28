@@ -61,7 +61,7 @@ python3 geovins/fly.py --route KHU_R1 --configuration reprojection_regain --out 
 
 The flight follows the simulator procedure (GNSS takeoff and hold, handover to external vision, ROUTE without GNSS, GNSS landing). The relay starts the board host, which loads the matchers (about 15 s) and waits for the desktop. During the hold the seed requests are matched at the known start (EKF2 position and heading at the hold start); five seconds after the first accepted seed, 3 to 5 keyframes are solved jointly and the initialized filter replaces the bootstrap filter. From then on every new filter state is sent to PX4 when it is at most 250 ms old (`output_max_age_ms`); ROUTE starts once a fresh output reports the initialized filter and PX4 follows the external vision. When the waypoints end, or on a GNSS fallback, the estimator stops and the board sends no more `ODOMETRY` (EKF2 is back on GNSS only at that moment).
 
-The board process owns the MAVLink link to PX4 (`docs/mavlink.md`): the estimator IMU is PX4's `HIGHRES_IMU` (250 Hz, body FRD turned to FLU, EKF2's accelerometer bias added back from `SCALED_IMU`), the external vision goes to PX4 as `ODOMETRY`, and the mission supervisor runs in the same process. The desktop sends only the camera frames. Board outputs add `mission/` (the supervisor's records, also copied to `RUN_DIR/mission/`), `imu.csv` (IMU fed to the filter with the restored bias), `ev.csv` (each `ODOMETRY` with PX4's time at sending) and `px4_link` in `summary.json` (IMU rate and gaps, TIMESYNC, MAVLink packet loss). `geovins/score.py` adds the EKF2 resets and source flags from PX4's flight log (pyulog), the IMU check against the Gazebo IMU (`scoring/gazebo_imu.csv`) and the external-vision age at sending.
+The board process owns the MAVLink link to PX4 (`docs/mavlink.md`): the estimator IMU is PX4's `HIGHRES_IMU` (250 Hz, body FRD turned to FLU, EKF2's accelerometer and gyro biases added back from `SCALED_IMU`), the external vision goes to PX4 as `ODOMETRY`, and the mission supervisor runs in the same process. The desktop sends only the camera frames. Board outputs add `mission/` (the supervisor's records, also copied to `RUN_DIR/mission/`), `imu.csv` (IMU fed to the filter with the restored biases), `ev.csv` (each `ODOMETRY` with PX4's time at sending) and `px4_link` in `summary.json` (IMU rate and gaps, TIMESYNC, MAVLink packet loss). `geovins/score.py` adds the EKF2 resets and source flags from PX4's flight log (pyulog), the IMU check against the Gazebo IMU (`scoring/gazebo_imu.csv`) and the external-vision age at sending.
 
 | Option | Meaning |
 |---|---|
@@ -95,6 +95,10 @@ python3 geovins/replay.py RUN/runtime/board/run OUT --inflation both \
 ```
 
 `OUT/off` and `OUT/on` hold the filter states, replies, map-packet trace and `summary.json` (registrations and absolute positions accepted/rejected, all-rejected packets, inflations, longest all-rejected run, 2D/3D RMSE); `OUT/comparison.json` holds both. Recorded flights are linked under `$REGAIN_DATA/geovins/flights/`.
+
+## IMU-input replay
+
+`geovins/replay_imu.py RUN OUT` replays the geographically initialized filter session of a closed-loop flight with only its IMU lines swapped (variants `board`, `board_shift`, `gazebo_same`, `gazebo_full`, `gazebo_smoothed`, `board_offset`, `mix_gyro_gazebo`, `mix_accel_gazebo`; the Gazebo IMU is a scoring record, used here only to diagnose the IMU path). It is how the EKF2 gyro bias left in `HIGHRES_IMU` was found (`docs/mavlink.md`).
 
 ## Smoke test
 

@@ -286,15 +286,16 @@ def run(flight, out, device):
     px4_now = [0]
 
     imu_log = (out / 'imu.csv').open('x', buffering=1 << 16)
-    # body FLU as fed to the filter; bias_*: EKF2's accelerometer bias put back onto HIGHRES_IMU (FRD)
-    imu_log.write('fc_time_us,gx,gy,gz,ax,ay,az,bias_x,bias_y,bias_z\n')
+    # body FLU as fed to the filter; bias_*: EKF2's accelerometer bias, gbias_*: its gyro bias, both put back onto
+    # HIGHRES_IMU (FRD)
+    imu_log.write('fc_time_us,gx,gy,gz,ax,ay,az,bias_x,bias_y,bias_z,gbias_x,gbias_y,gbias_z\n')
 
     def on_imu(sample):
         imu_stats.add(sample['fc_time_us'])
         flu = imu_flu(sample)
-        bias = sample['accel_bias_frd'] or (float('nan'),) * 3
-        imu_log.write('{},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},{:.4g},{:.4g},{:.4g}\n'.format(
-            sample['fc_time_us'], *(list(flu[1:]) + list(bias))))
+        bias = list(sample['accel_bias_frd'] or (float('nan'),) * 3) + list(sample['gyro_bias_frd'] or (float('nan'),) * 3)
+        imu_log.write('{},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},{:.6g},{:.4g},{:.4g},{:.4g},{:.4g},{:.4g},{:.4g}\n'.format(
+            sample['fc_time_us'], *(list(flu[1:]) + bias)))
         px4_now[0] = max(px4_now[0], sample['fc_time_us'])
         clock.sync(sample['fc_time_us'])
         host.on_imu(flu)
@@ -468,9 +469,9 @@ def run(flight, out, device):
                    px4_link=dict(imu=imu_stats.summary(), timesync=px4.timesync.summary(),
                                  fc_timesync_requests_answered=px4.fc_timesync_answered,
                                  imu_without_timesync=px4.imu_without_sync, messages=dict(px4.counts),
-                                 accel_bias_restore=dict(paired=px4.accel_bias.paired,
-                                                         unpaired=px4.accel_bias.unpaired,
-                                                         scaled_lag_ms=px4.accel_bias.lag_ms),
+                                 imu_bias_restore=dict(paired=px4.imu_bias.paired,
+                                                       unpaired=px4.imu_bias.unpaired,
+                                                       scaled_lag_ms=px4.imu_bias.lag_ms),
                                  # MAVLink sequence gaps: packets PX4 sent that the board never received
                                  packets_received=int(getattr(px4.mav, 'mav_count', 0)),
                                  packets_lost=int(getattr(px4.mav, 'mav_loss', 0))),

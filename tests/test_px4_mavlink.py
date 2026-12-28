@@ -70,21 +70,28 @@ def test_stream_stats_counts_gaps():
     assert abs(s['rate_hz'] - 999 / (s['span_s'])) < 1e-9
 
 
-def test_accel_bias_restorer_adds_back_ekf2_bias():
-    from regain.px4_mavlink import AccelBiasRestorer, ONE_G
+def test_imu_bias_restorer_adds_back_ekf2_biases():
+    from regain.px4_mavlink import ImuBiasRestorer, ONE_G
+    import random
 
     class Scaled(object):
-        def __init__(self, ms, acc):
+        def __init__(self, ms, acc, gyro):
             self.time_boot_ms = ms
-            self.xacc, self.yacc, self.zacc = (int(a * 1000. / ONE_G) for a in acc)
+            self.xacc, self.yacc, self.zacc = (int(round(a * 1000. / ONE_G)) for a in acc)
+            self.xgyro, self.ygyro, self.zgyro = (int(round(g * 1000.)) for g in gyro)
 
-    r = AccelBiasRestorer(tau_s=0.05)
-    true = (0.2, -0.1, -9.81)
-    bias = (0.3, -0.2, 0.0)       # EKF2's estimate, subtracted in HIGHRES_IMU
+    rng = random.Random(1)
+    r = ImuBiasRestorer(tau_s=0.5)
+    true_acc, true_gyro = (0.2, -0.1, -9.81), (0.01, -0.02, 0.003)
+    acc_bias, gyro_bias = (0.3, -0.2, 0.0), (0.0004, -0.0003, 0.0018)   # EKF2's estimates, subtracted in HIGHRES_IMU
     out = None
-    for k in range(250):
+    for k in range(2500):
         t_us = 1000000 + 4000 * k
-        out = r.restore(t_us, tuple(a - b for a, b in zip(true, bias)))
-        r.on_scaled(Scaled(t_us // 1000 + 1, true))      # sent right after, stamped at publication
-    assert r.paired == 250 and r.unpaired == 0
-    assert all(abs(o - a) < 0.01 for o, a in zip(out, true))
+        noise = [rng.gauss(0., 0.00087) for _ in range(3)]               # dithers the whole-mrad/s quantization
+        gyro = tuple(g + n for g, n in zip(true_gyro, noise))
+        out = r.restore(t_us, tuple(a - b for a, b in zip(true_acc, acc_bias)),
+                        tuple(g - b for g, b in zip(gyro, gyro_bias)))
+        r.on_scaled(Scaled(t_us // 1000 + 1, true_acc, gyro))     # sent right after, stamped at publication
+    assert r.paired == 2500 and r.unpaired == 0
+    assert all(abs(o - a) < 0.01 for o, a in zip(out[0], true_acc))
+    assert all(abs(b - e) < 0.0002 for b, e in zip(r.gyro_bias, gyro_bias))
