@@ -109,3 +109,35 @@ def test_native_progress_route_complete():
 def test_imu_flu_from_highres_imu_frd():
     sample = dict(time_us=2500000, gyro_frd=(0.1, 0.2, 0.3), accel_frd=(0.5, -0.4, -9.8))
     assert imu_flu(sample) == [2.5, 0.1, -0.2, -0.3, 0.5, 0.4, 9.8]
+
+
+def test_landing_profile_is_gnss_only():
+    import json
+    profiles = json.loads((ROOT / 'configs' / 'sim' / 'px4.json').read_text())['ekf2_profiles']
+    assert 'landing_overlap' not in profiles
+    assert profiles['landing_gnss'] == {'EKF2_GPS_CTRL': 3, 'EKF2_EV_CTRL': 0, 'EKF2_HGT_REF': 1}
+    stops = json.loads((ROOT / 'configs' / 'geovins' / 'flight.json').read_text())['link']['stop_phases']
+    assert 'LAND_EV_WARMUP' in stops
+
+
+def test_fence_polygon_contains_route_and_builds_px4_items():
+    import json
+    from regain_sim.native_mission import MissionHorizontalReference
+    geofence = json.loads((ROOT / 'configs' / 'sim' / 'px4.json').read_text())['geofence']
+    for route in ('KHU_R1', 'KHU_R2', 'KHU_R3', 'KHU_R4'):
+        payload = json.loads((ROOT / 'configs' / 'geofence' / (route + '.json')).read_text())
+        fence = ps.load_fence_polygon(geofence, route, [tuple(payload['launch_enu_m'])])
+        assert fence['margin_m'] == 50.0 and len(fence['polygon_enu_m']) <= ps.PX4_MAX_FENCE_VERTICES
+    assert not ps.inside_polygon((1000.0, 1000.0), fence['polygon_enu_m'])
+    ref = MissionHorizontalReference(37.0, 127.0, 0.0, 0.0)
+    items = ps.fence_items([(0.0, 0.0), (10.0, 0.0), (0.0, 10.0)], ref)
+    assert [i.command for i in items] == [5001] * 3 and all(i.param1 == 3.0 for i in items)
+    assert abs(items[2].x - 37.0 - 10.0 / 6371000.0 * 180.0 / math.pi) < 1e-9
+
+
+def test_fence_polygon_refuses_points_outside():
+    import json
+    import pytest
+    geofence = json.loads((ROOT / 'configs' / 'sim' / 'px4.json').read_text())['geofence']
+    with pytest.raises(ValueError):
+        ps.load_fence_polygon(geofence, 'KHU_R1', [(5000.0, 5000.0)])

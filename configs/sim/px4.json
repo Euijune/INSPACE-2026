@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "note": "PX4 SITL boot settings. 'boot_params' are passed as PX4_PARAM_<name> and override the airframe defaults (sim/px4/airframes/4110_gz_s500_nav_aligned). Height: takeoff, hold, landing and every GNSS fallback use the GNSS height reference (EKF2_HGT_REF 1, the PX4 default). During the waypoints EKF2 fuses no GNSS (EKF2_GPS_CTRL 0) and the barometer is the height reference (EKF2_HGT_REF 0); external vision gives horizontal position, velocity and yaw but not height (EKF2_EV_CTRL 13), so the estimator's height drift never moves the vehicle. Switching to the barometer keeps PX4's altitude (it was already fused as an aid); switching back to GNSS (landing_overlap, while holding) resets PX4's altitude to GNSS once, by the barometer drift of the waypoint phase. Descent: MPC_Z_V_AUTO_DN and MPC_Z_VEL_MAX_DN 2 m/s, MPC_LAND_SPEED 0.7 m/s below MPC_LAND_ALT2.",
+  "note": "PX4 SITL boot settings. 'boot_params' are passed as PX4_PARAM_<name> and override the airframe defaults (sim/px4/airframes/4110_gz_s500_nav_aligned). Height: takeoff, hold, landing and every GNSS fallback use the GNSS height reference (EKF2_HGT_REF 1, the PX4 default). During the waypoints EKF2 fuses no GNSS (EKF2_GPS_CTRL 0) and the barometer is the height reference (EKF2_HGT_REF 0); external vision gives horizontal position, velocity and yaw but not height (EKF2_EV_CTRL 13), so the estimator's height drift never moves the vehicle. Switching to the barometer keeps PX4's altitude (it was already fused as an aid). At the end of the waypoints and on every GNSS fallback EKF2 goes straight back to GNSS only (landing_gnss: GNSS position, GNSS height reference, external vision off, while holding; the board stops sending ODOMETRY at the same moment), so a diverged estimate can never steer the vehicle or its heading after the switch; PX4's altitude resets to GNSS once, by the barometer drift of the waypoint phase, and yaw returns to the magnetometer. Descent: MPC_Z_V_AUTO_DN and MPC_Z_VEL_MAX_DN 2 m/s, MPC_LAND_SPEED 0.7 m/s below MPC_LAND_ALT2.",
   "autostart": 4110,
   "sim_model": "gz_s500_nav_aligned",
   "vehicle_model": "s500_nav_aligned",
@@ -30,20 +30,18 @@
       "EKF2_EV_CTRL": 13,
       "EKF2_HGT_REF": 0
     },
-    "landing_overlap": {
-      "EKF2_GPS_CTRL": 3,
-      "EKF2_EV_CTRL": 12,
-      "EKF2_HGT_REF": 1
-    },
     "landing_gnss": {
+      "EKF2_GPS_CTRL": 3,
       "EKF2_EV_CTRL": 0,
       "EKF2_HGT_REF": 1
     }
   },
   "mavlink_mission_port": 18570,
   "geofence": {
-    "note": "PX4 geofence on the raw GNSS fix (GF_SOURCE 1, no prediction, GF_ACTION 2 hold); a breach is a PX4 failsafe, which the supervisor answers with the GNSS fallback. The supervisor sets the limits per route before arming: GF_MAX_HOR_DIST = farthest route point from the launch + horizontal_margin_m, GF_MAX_VER_DIST = hold height + vertical_margin_m.",
+    "note": "PX4 geofence on the raw GNSS fix (GF_SOURCE 1, no prediction, GF_ACTION 2 hold); a breach is a PX4 failsafe, which the supervisor answers with the GNSS fallback. Before arming the supervisor uploads the route's inclusion polygon (polygon_dir/<route>.json: launch point and waypoints buffered by polygon_margin_m, scripts/geofence/route_corridor.py; PX4 keeps at most 64 fence vertices) with the MAVLink mission protocol (fence type) and checks that the launch point and every waypoint lie inside it. It also sets the circular limits as an outer bound: GF_MAX_HOR_DIST = farthest route point from the launch + horizontal_margin_m, GF_MAX_VER_DIST = hold height + vertical_margin_m.",
     "horizontal_margin_m": 100.0,
-    "vertical_margin_m": 60.0
+    "vertical_margin_m": 60.0,
+    "polygon_dir": "configs/geofence",
+    "polygon_margin_m": 50.0
   }
 }

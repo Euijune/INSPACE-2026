@@ -22,7 +22,7 @@ supervisor's arguments and input files.
    the landing deadline after an abort (``G``), the mission result (``D``) and its status (``Q``).
 4. Threads: the PX4 reader, the image reader (keep-last-1) and the control reader. The main thread feeds PX4 messages
    to the supervisor, ticks it every 50 ms, drains the IMU into the filter, processes the newest frame once the IMU
-   covers it and sends external vision until the landing handover.
+   covers it and sends external vision until the waypoints end or a GNSS fallback.
 
 Clock: PX4's time (HIGHRES_IMU ``time_usec``), which in SITL lockstep is the simulation time of the camera stamps.
 Outputs in ``--out``: the host tables (``geovins.host``), ``filter/``, ``mission/`` (supervisor records),

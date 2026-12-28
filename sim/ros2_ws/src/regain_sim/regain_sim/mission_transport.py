@@ -72,6 +72,7 @@ class NativeMissionTransport:
         self.failure: 'str | None' = None
         self._last_heartbeat_s: 'float | None' = None
         self._items: 'tuple[MissionItem, ...]' = ()
+        self._mission_type = int(mavutil.mavlink.MAV_MISSION_TYPE_MISSION)
         self._requested_sequences: 'set[int]' = set()
         self._accepted_ack_seen = False
         self._upload_started_s: 'float | None' = None
@@ -112,8 +113,10 @@ class NativeMissionTransport:
             self._fed.append(message)
 
     def start_upload(
-        self, items: 'Sequence[MissionItem]', now_wall_s: 'float'
+        self, items: 'Sequence[MissionItem]', now_wall_s: 'float', mission_type: 'int' = 0
     ) -> 'None':
+        """Upload ``items`` with the MAVLink mission protocol; ``mission_type`` 0 is the mission, 1
+        (MAV_MISSION_TYPE_FENCE) the geofence. One upload at a time; ``upload_complete`` refers to the newest."""
         now = self._finite_time(now_wall_s)
         self._require_target()
         mission_items = tuple(items)
@@ -123,6 +126,7 @@ class NativeMissionTransport:
             raise TypeError("mission upload items must be MissionItem values")
 
         self._items = mission_items
+        self._mission_type = int(mission_type)
         self._requested_sequences.clear()
         self._accepted_ack_seen = False
         self.upload_complete = False
@@ -276,7 +280,7 @@ class NativeMissionTransport:
     def _send_mission_count(self) -> 'None':
         target_system, target_component = self._require_target()
         self._connection.mav.mission_count_send(
-            target_system, target_component, len(self._items)
+            target_system, target_component, len(self._items), self._mission_type
         )
 
     def _process_message(self, message: 'Any', now: 'float') -> 'None':
@@ -380,7 +384,7 @@ class NativeMissionTransport:
     def _mission_message_is_for_us(self, message: 'Any') -> 'bool':
         return (
             int(getattr(message, "mission_type", 0))
-            == int(mavutil.mavlink.MAV_MISSION_TYPE_MISSION)
+            == self._mission_type
             and int(getattr(message, "target_system", -1)) == self.SOURCE_SYSTEM
             and int(getattr(message, "target_component", -1))
             == self.SOURCE_COMPONENT
@@ -410,6 +414,7 @@ class NativeMissionTransport:
             x,
             y,
             item.z,
+            self._mission_type,
         )
 
     def _send_item_legacy(self, sequence: 'int', item: 'MissionItem') -> 'None':
@@ -429,6 +434,7 @@ class NativeMissionTransport:
             item.x,
             item.y,
             item.z,
+            self._mission_type,
         )
 
     def _finish_if_complete(self) -> 'None':

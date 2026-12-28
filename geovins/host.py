@@ -8,7 +8,7 @@ The flight host of GeoVINS V3 on the Xavier (C270):
   map matching (hold, handover, ROUTE). The request (seed before the geographic initialization, tracking after) goes
   to the matcher process on the request thread; its reply is applied at the next processed image.
 - After the geographic initialization every new filter state is sent as external vision (``GeovinsEstimator.output``
-  with the output age limit). From the landing handover on, the estimator stops.
+  with the output age limit). When the waypoints end (or on a GNSS fallback) the estimator stops and no more ODOMETRY is sent.
 
 Outputs (``out``): ``requests.csv``, ``results.csv``, ``estimates.csv``, ``events.csv``, ``images.csv``.
 Python 3.6 compatible.
@@ -25,7 +25,7 @@ import cv2
 import numpy as np
 
 HOLD_PHASE = 'ROUTE_AUX_WARMUP'
-MAP_PHASES = ('ROUTE_AUX_WARMUP', 'ROUTE_HANDOVER', 'ROUTE', 'LAND_EV_WARMUP')
+MAP_PHASES = ('ROUTE_AUX_WARMUP', 'ROUTE_HANDOVER', 'ROUTE')
 PHASES = ('WARMUP', 'TAKEOFF', 'ROUTE_AUX_WARMUP', 'ROUTE_HANDOVER', 'ROUTE', 'LAND_EV_WARMUP', 'LAND_HANDOVER', 'LAND',
           'FAILED', 'DONE')
 KNOWN_START_POLICY = 'target_altitude_known_start'

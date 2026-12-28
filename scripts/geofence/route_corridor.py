@@ -5,8 +5,10 @@ PX4 keeps at most 64 fence vertices (DM_KEY_FENCE_POINTS_MAX, all polygons toget
 is simplified until it has at most --max-vertices vertices; the simplification tolerance is added to the margin
 first, so the simplified polygon still contains the whole route with at least the requested margin.
 
-Writes OUT.json (polygon vertices in the route's ENU frame) and OUT.png (map, route, polygon, the current
-circular fence GF_MAX_HOR_DIST around the launch point, and optionally flown ground-truth tracks).
+Writes OUT.json (polygon vertices in the route's ENU frame) and, unless --no-figure, OUT.png (map, route, polygon,
+the circular fence GF_MAX_HOR_DIST around the launch point, and optionally flown ground-truth tracks).
+The mission supervisor uploads configs/geofence/<route>.json (made with --out configs/geofence/<route> --no-figure)
+as PX4's inclusion polygon before arming (configs/sim/px4.json, geofence.polygon_dir).
 
 Usage: /usr/bin/python3 scripts/geofence/route_corridor.py --route KHU_R1 --margin-m 20 --out OUT \
            [--track RUN/scoring/ground_truth.csv ...]
@@ -82,6 +84,7 @@ def main():
     parser.add_argument('--track', action='append', default=[],
                         help='LABEL=RUN/scoring/ground_truth.csv of a flight (ENU), for the figure')
     parser.add_argument('--out', required=True)
+    parser.add_argument('--no-figure', action='store_true')
     opt = parser.parse_args()
 
     route, region = load_route(opt.route)
@@ -106,11 +109,15 @@ def main():
                                                            default=0.0), 1)))
     out.with_suffix('.json').write_text(json.dumps(dict(
         route=opt.route, region=region, frame='route ENU (m), launch point included', margin_m=opt.margin_m,
+        launch_enu_m=[round(float(v), 3) for v in launch],
         simplification_tolerance_m=round(tolerance, 2), vertices=len(vertices), area_m2=round(poly.area, 1),
         polygon_enu_m=[[round(x, 2), round(y, 2)] for x, y in vertices],
         circle_fence=dict(center_enu_m=launch, GF_MAX_HOR_DIST=round(radius, 1), area_m2=round(math.pi * radius ** 2, 1)),
         tracks=exits), indent=1) + '\n')
 
+    if opt.no_figure:
+        print(json.dumps(dict(vertices=len(vertices), tolerance_m=round(tolerance, 2), area_m2=round(poly.area))))
+        return
     pad = 60.0
     xs, ys = poly.exterior.xy
     extent = (min(xs) - pad, max(xs) + pad, min(ys) - pad, max(ys) + pad)

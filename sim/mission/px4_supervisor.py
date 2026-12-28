@@ -14,8 +14,9 @@ ROUTE_AUX_WARMUP  GNSS hold. The known start (PX4's position, climb and heading 
                   accepted estimate. recording: wait ``hold_s`` or the ``hold_release`` event.
 ROUTE_HANDOVER    closed-loop: EKF2 GNSS off, barometer height reference, external vision position, velocity and yaw.
 ROUTE             PX4 AUTO_MISSION through the waypoints.
-LAND_EV_WARMUP    closed-loop: GNSS (and the GNSS height reference) back beside external vision, until EKF2 uses it.
-LAND_HANDOVER     closed-loop: external vision off.
+LAND_EV_WARMUP    closed-loop: hold; EKF2 straight back to GNSS only (GNSS position and height reference, external vision
+                  off; the board stops its ODOMETRY at the same moment), until PX4's position agrees with GNSS.
+LAND_HANDOVER     closed-loop: nothing left to switch (kept as a phase for the records).
 LAND              PX4 AUTO_LAND until touchdown and disarm; then DONE.
 
 MAVLink has no per-source EKF2 fusion flags (PX4's estimator_status_flags). The supervisor confirms a source switch
@@ -42,7 +43,7 @@ import profiles
 from route_seed import capture as capture_gnss_seed
 from regain_sim.geodesy import GeodeticOrigin, GeodeticPoint, Wgs84Converter
 from regain_sim.mission_transport import NativeMissionTransport
-from regain_sim.native_mission import MissionHorizontalReference, build_mission
+from regain_sim.native_mission import MissionHorizontalReference, MissionItem, build_mission
 from regain_sim.readiness import WarmupReadiness
 from regain_sim.record_io import RecordWriter
 from regain_sim.route import MissionStateMachine, load_route
@@ -299,6 +300,53 @@ class Px4State(object):
         return glob, local
 
 
+# ---- geofence polygon ----------------------------------------------------------------------------------------------
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FENCE_MISSION_TYPE = 1          # MAV_MISSION_TYPE_FENCE
+FENCE_VERTEX_INCLUSION = 5001   # MAV_CMD_NAV_FENCE_POLYGON_VERTEX_INCLUSION
+PX4_MAX_FENCE_VERTICES = 64     # PX4 dataman DM_KEY_FENCE_POINTS_MAX
+
+
+def inside_polygon(point, polygon):
+    """Even-odd rule; ``polygon``: [(east, north), ...] without the closing vertex."""
+    x, y = point
+    inside = False
+    for (x1, y1), (x2, y2) in zip(polygon, polygon[1:] + polygon[:1]):
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
+
+
+def load_fence_polygon(geofence, route_id, required_points):
+    """The route's inclusion polygon (``polygon_dir/<route>.json``, scripts/geofence/route_corridor.py); refuses a
+    polygon with another margin, too many vertices for PX4, or one that leaves out the launch point or a waypoint."""
+    path = Path(geofence['polygon_dir'])
+    path = (path if path.is_absolute() else REPO_ROOT / path) / '{}.json'.format(route_id)
+    payload = json.loads(path.read_text())
+    polygon = [tuple(map(float, v)) for v in payload['polygon_enu_m']]
+    margin = float(payload['margin_m'])
+    wanted = geofence.get('polygon_margin_m')
+    if wanted is not None and abs(margin - float(wanted)) > 1e-6:
+        raise ValueError('{}: margin {} m, configuration asks for {} m'.format(path, margin, wanted))
+    if not 3 <= len(polygon) <= PX4_MAX_FENCE_VERTICES:
+        raise ValueError('{}: {} vertices (PX4 keeps 3 to {})'.format(path, len(polygon), PX4_MAX_FENCE_VERTICES))
+    outside = [p for p in required_points if not inside_polygon(p, polygon)]
+    if outside:
+        raise ValueError('{}: launch point or waypoints outside the polygon: {}'.format(path, outside[:3]))
+    return dict(file=str(path.relative_to(REPO_ROOT)) if REPO_ROOT in path.parents else str(path),
+                margin_m=margin, polygon_enu_m=polygon)
+
+
+def fence_items(polygon_enu_m, reference):
+    """PX4 inclusion-polygon fence items; vertices projected like the mission waypoints (``reference``)."""
+    items = []
+    for east, north in polygon_enu_m:
+        lat, lon = reference.waypoint_lat_lon(east, north)
+        items.append(MissionItem(command=FENCE_VERTEX_INCLUSION, frame=0, param1=float(len(polygon_enu_m)),
+                                 param2=0., param3=0., param4=0., x=lat, y=lon, z=0.))
+    return items
+
+
 # ---- supervisor ---------------------------------------------------------------------------------------------------
 class MissionSupervisor(object):
     """``opt``: the options of ``parse_arguments()``. ``transport``: NativeMissionTransport on the PX4 link.
@@ -313,7 +361,7 @@ class MissionSupervisor(object):
         ekf2 = px4_config['ekf2_profiles']
         self.gnss_params = ekf2['gnss']
         self.route_params = ekf2['route_external_vision']
-        self.landing_params = {'LAND_EV_WARMUP': ekf2['landing_overlap'], 'LAND_HANDOVER': ekf2['landing_gnss']}
+        self.landing_params = {'LAND_EV_WARMUP': ekf2['landing_gnss'], 'LAND_HANDOVER': ekf2['landing_gnss']}
         self.geofence = px4_config.get('geofence')
         self.gnss_only = opt.mode == 'recording'
         env = json.loads(Path(opt.environment_resolution).read_text())
@@ -332,6 +380,13 @@ class MissionSupervisor(object):
                            for x, y in self.route.absolute_waypoints_enu_m)
             self.fence_params = dict(GF_MAX_HOR_DIST=round(farthest + float(self.geofence['horizontal_margin_m']), 1),
                                      GF_MAX_VER_DIST=round(opt.altitude + float(self.geofence['vertical_margin_m']), 1))
+        self.fence_polygon = None
+        if self.geofence is not None and opt.mode == 'closed-loop' and self.geofence.get('polygon_dir'):
+            self.fence_polygon = load_fence_polygon(self.geofence, self.route.route_id,
+                                                    [tuple(self.spawn[:2])] + list(self.route.absolute_waypoints_enu_m))
+        self.fence_polygon_confirmed = self.fence_polygon is None
+        self.fence_upload_started = False
+        self.upload_reference = None
         self.output_dir = Path(opt.output).parent
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.state = Px4State()
@@ -793,12 +848,22 @@ class MissionSupervisor(object):
                 self.mission_items = retarget_mission_altitude(upload_plan.items, self.mission_altitude_amsl)
             self.emit('mission_altitude_reference', reference='px4_launch', launch_altitude_px4=self.launch_altitude_px4,
                       mission_altitude_amsl=self.mission_altitude_amsl, altitude_above_launch_m=self.opt.altitude)
+            self.upload_reference = upload_plan.horizontal_reference
             self.write_mission('gps_global_origin', upload_plan.horizontal_reference, self.mission_items)
             self.transport.start_upload(self.mission_items, now)
             self.emit('native_communication_timing', policy=self.communication_timing())
             self.upload_started = True
         if not self.transport.upload_complete:
             return
+        if not self.fence_polygon_confirmed:
+            if not self.fence_upload_started:
+                self.transport.start_upload(fence_items(self.fence_polygon['polygon_enu_m'], self.upload_reference),
+                                            now, mission_type=FENCE_MISSION_TYPE)
+                self.fence_upload_started = True
+                return
+            self.fence_polygon_confirmed = True
+            self.emit('geofence_polygon_confirmed', file=self.fence_polygon['file'],
+                      vertices=len(self.fence_polygon['polygon_enu_m']), margin_m=self.fence_polygon['margin_m'])
         if self.state.armed:
             self.transition(self.machine.on_armed)
             return
@@ -958,6 +1023,9 @@ class MissionSupervisor(object):
                         route_switch=self.route_switch, param_confirmations=list(self.param_confirmations),
                         estimate_resets='px4_flight_log', landing_gnss_fused_sim_s=self.landing_gnss_confirmed_s,
                         gnss_fallback=self.fallback, geofence=self.fence_params,
+                        geofence_polygon=None if self.fence_polygon is None else dict(
+                            file=self.fence_polygon['file'], margin_m=self.fence_polygon['margin_m'],
+                            vertices=len(self.fence_polygon['polygon_enu_m']), uploaded=self.fence_polygon_confirmed),
                         landing_ev_off_emitted=self.landing_ev_off_emitted,
                         landing_gnss_wait_timeout_s=LANDING_GNSS_TIMEOUT_S,
                         last_reported={n: self.transport.param_int32(n)

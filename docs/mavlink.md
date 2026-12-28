@@ -65,7 +65,7 @@ No uXRCE-DDS anywhere: the launcher comments PX4's `uxrce_dds_client start` out 
 |---|---|
 | WARMUP (GNSS ready) | `GPS_RAW_INT` 3D fix; `ESTIMATOR_STATUS` attitude, velocity, relative and absolute horizontal and absolute vertical position valid (`CONST_POS_MODE` is ignored: PX4 sets it whenever the vehicle is at rest); `GLOBAL_POSITION_INT` within max(5 m, 3 eph) of the fix; `GPS_GLOBAL_ORIGIN` at the launch point (requested with `MAV_CMD_REQUEST_MESSAGE`, PX4 streams it only on change) |
 | ROUTE_HANDOVER (external vision) | `EKF2_GPS_CTRL` 0, `EKF2_EV_CTRL` 13, `EKF2_HGT_REF` 0 echoed; `LOCAL_POSITION_NED` within 1 m of the newest `ODOMETRY` sent (at most 0.5 s old) for 1 s without a break; estimator ready at the switch |
-| LAND_EV_WARMUP (GNSS back) | `EKF2_GPS_CTRL` 3, `EKF2_EV_CTRL` 12, `EKF2_HGT_REF` 1 echoed; GNSS agreement as in WARMUP for 1 s |
+| LAND_EV_WARMUP (GNSS only) | `EKF2_GPS_CTRL` 3, `EKF2_EV_CTRL` 0, `EKF2_HGT_REF` 1 echoed (the board has stopped `ODOMETRY`); GNSS agreement as in WARMUP for 1 s |
 
 EKF2's position and height resets and its source flags are read after the flight from PX4's flight log (`geovins/score.py`, pyulog in `build/sim/python`).
 
