@@ -370,13 +370,15 @@ def run(flight, out, device):
         try:
             while not done.is_set():
                 capture_us, sent_us, jpeg, _ = link.receive_frame(image)
-                bgr = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
-                if bgr is None or bgr.shape[:2] != (cal['height'], cal['width']):
+                # every frame in grayscale (8 ms on the Xavier against 18 ms in color, bench/jpeg_decode_2026-12-24);
+                # the host decodes the JPEG in color only for map keyframes
+                gray = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+                if gray is None or gray.shape[:2] != (cal['height'], cal['width']):
                     raise ValueError('undecodable or wrongly sized camera frame')
                 with slot_lock:
                     if slot[0] is not None:
                         counts['image_replaced'] += 1
-                    slot[0] = (capture_us, clock(), bgr)
+                    slot[0] = (capture_us, clock(), gray, jpeg)
                 counts['image_received'] += 1
         except Exception as exc:
             if not done.wait(1.):   # the desktop closes the image connection right after the end message

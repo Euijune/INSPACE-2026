@@ -215,7 +215,8 @@ class GeovinsHost(object):
             self.process_image(frame)
 
     def on_image(self, frame):
-        """frame = (capture_us, deliver_us, bgr)."""
+        """frame = (capture_us, deliver_us, image[, jpeg]): image is BGR, or grayscale with the camera JPEG as fourth
+        element (the board decodes every frame in grayscale and only map keyframes in color, from the JPEG)."""
         if self.failed or self.core.stopped:
             return
         self.feed_imu()
@@ -253,15 +254,27 @@ class GeovinsHost(object):
                                  repr(exc)[:300], self.phase, self.core.reset_counter,
                                  int(self.core.geographic_initialized), '', '', '', '', '', '', '', ''])
 
+    def match_request(self, request, bgr, jpeg):
+        """Matcher call on the request thread; a grayscale frame's color image is decoded here, for keyframes only."""
+        if bgr is None:
+            bgr = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_COLOR)
+            if bgr is None:
+                raise ValueError('undecodable keyframe JPEG')
+        return self.client(request, bgr)
+
     def process_image(self, frame):
         if self.phase in self.stop_phases or self.core.stopped:
             return
         started = time.monotonic()
         selected = False
         try:
-            capture_us, _, bgr = frame
+            capture_us, _, image = frame[:3]
+            jpeg = frame[3] if len(frame) > 3 else None
             stamp = capture_us / 1e6
-            gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+            if image.ndim == 3:
+                bgr, gray = image, cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+            else:
+                bgr, gray = None, image
             if self.future is not None and self.future.done():
                 self.apply_result()
             selected = self.future is None and self.core.seed is not None and self.phase in MAP_PHASES
@@ -284,7 +297,7 @@ class GeovinsHost(object):
                                       request.get('seed_heading_offset_rad', '')])
                 self.counts['requests'] += 1
                 self.counts['seed_requests' if request['mode'] == 'seed' else 'track_requests'] += 1
-                self.future = self.pool.submit(self.client, request, bgr)
+                self.future = self.pool.submit(self.match_request, request, bgr, jpeg)
             if not self.core.geographic_initialized and self.core.reset_counter == 0:
                 return
             if state['stamp_us'] <= self.last_ev_stamp:
