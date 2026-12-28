@@ -163,11 +163,13 @@ class ImuBiasRestorer(object):
     seconds, more after an EKF2 source switch. A visual-inertial filter takes either for motion; a yaw-rate error of
     2 mrad/s alone turns the heading by several degrees in a minute. SCALED_IMU carries the same ``vehicle_imu``
     sample without the subtraction, but in whole mG, mrad/s and ms. Their difference for the same sample is EKF2's bias
-    plus quantization; its exponential mean over ``tau_s`` (PX4 time) is added back to every HIGHRES_IMU sample.
+    plus quantization; its exponential mean (PX4 time; time constant ``tau_accel_s`` for the accelerometer,
+    ``tau_gyro_s`` for the gyro) is added back to every HIGHRES_IMU sample. A shorter time constant follows a moving
+    bias with less delay and averages fewer quantization steps.
     MAVLink has no message with the biases themselves."""
 
-    def __init__(self, tau_s=0.5, window_ms=10):
-        self.tau_s = float(tau_s)
+    def __init__(self, tau_accel_s=0.5, tau_gyro_s=0.5, window_ms=10):
+        self.tau_s = (float(tau_accel_s),) * 3 + (float(tau_gyro_s),) * 3
         self.window_ms = int(window_ms)
         self.pending = None         # newest HIGHRES_IMU not yet paired: (sample time us, accel FRD, gyro FRD as sent)
         self.bias = None            # FRD: accel m/s^2 (3), gyro rad/s (3)
@@ -213,8 +215,8 @@ class ImuBiasRestorer(object):
         else:
             # pairs come in sample order; a lost or repeated sample must not stop the mean (step 1-100 ms)
             dt = (time_us - self.last_us) / 1e6 if self.last_us is not None else 0.004
-            k = 1. - math.exp(-min(max(dt, 0.001), 0.1) / self.tau_s)
-            self.bias = [b + k * (d - b) for b, d in zip(self.bias, diff)]
+            dt = min(max(dt, 0.001), 0.1)
+            self.bias = [b + (1. - math.exp(-dt / tau)) * (d - b) for b, d, tau in zip(self.bias, diff, self.tau_s)]
         self.last_us = time_us
 
 
@@ -275,7 +277,7 @@ class Px4Link(object):
     """One MAVLink connection to PX4 (``device``: serial path or a pymavlink UDP URL such as ``udpin:0.0.0.0:14540``)."""
 
     def __init__(self, device, baud=921600, source_system=1, source_component=191, timesync_window=50,
-                 imu_time='companion', clock_us=None):
+                 imu_time='companion', clock_us=None, imu_bias_tau_s=(0.5, 0.5)):
         """``imu_time``: 'companion' converts HIGHRES_IMU sample times to the companion clock (needs TIMESYNC);
         'fc' keeps PX4's own clock (PX4 SITL in lockstep, whose clock is the simulation time of the camera stamps).
         ``clock_us``: the companion clock answered in TIMESYNC (default: this computer's monotonic clock). PX4 SITL in
@@ -286,7 +288,7 @@ class Px4Link(object):
             raise ValueError('imu_time must be companion or fc')
         self.imu_time = imu_time
         self.clock_us = clock_us or local_us
-        self.imu_bias = ImuBiasRestorer()   # needs SCALED_IMU at the HIGHRES_IMU rate (see set_message_interval)
+        self.imu_bias = ImuBiasRestorer(*imu_bias_tau_s)   # (accel, gyro) s; needs SCALED_IMU at the HIGHRES_IMU rate (see set_message_interval)
         from pymavlink import mavutil
         self.mavutil = mavutil
         self.mav = mavutil.mavlink_connection(device, baud=baud, source_system=source_system,

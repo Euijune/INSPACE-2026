@@ -81,7 +81,7 @@ def test_imu_bias_restorer_adds_back_ekf2_biases():
             self.xgyro, self.ygyro, self.zgyro = (int(round(g * 1000.)) for g in gyro)
 
     rng = random.Random(1)
-    r = ImuBiasRestorer(tau_s=0.5)
+    r = ImuBiasRestorer(tau_accel_s=0.5, tau_gyro_s=0.1)
     true_acc, true_gyro = (0.2, -0.1, -9.81), (0.01, -0.02, 0.003)
     acc_bias, gyro_bias = (0.3, -0.2, 0.0), (0.0004, -0.0003, 0.0018)   # EKF2's estimates, subtracted in HIGHRES_IMU
     out = None
@@ -94,4 +94,4 @@ def test_imu_bias_restorer_adds_back_ekf2_biases():
         r.on_scaled(Scaled(t_us // 1000 + 1, true_acc, gyro))     # sent right after, stamped at publication
     assert r.paired == 2500 and r.unpaired == 0
     assert all(abs(o - a) < 0.01 for o, a in zip(out[0], true_acc))
-    assert all(abs(b - e) < 0.0002 for b, e in zip(r.gyro_bias, gyro_bias))
+    assert all(abs(b - e) < 0.0003 for b, e in zip(r.gyro_bias, gyro_bias))

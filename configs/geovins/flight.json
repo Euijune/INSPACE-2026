@@ -26,6 +26,11 @@
     "board_port": 14591,
     "desktop_port": 14590,
     "imu_rate_hz": 250,
+    "imu_bias_tau_s": {
+      "note": "time constants (s) of the EKF2 bias restore on HIGHRES_IMU (regain/px4_mavlink.py ImuBiasRestorer)",
+      "accel": 0.5,
+      "gyro": 0.1
+    },
     "imu_time": "fc",
     "timesync_hz": 10
   }

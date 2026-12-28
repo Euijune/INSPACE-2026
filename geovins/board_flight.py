@@ -227,7 +227,9 @@ def run(flight, out, device):
     px4 = Px4Link('udpin:0.0.0.0:{}'.format(int(px4_settings['board_port'])),
                   source_system=NativeMissionTransport.SOURCE_SYSTEM,
                   source_component=NativeMissionTransport.SOURCE_COMPONENT, imu_time=imu_time,
-                  clock_us=clock if imu_time == 'fc' else None)
+                  clock_us=clock if imu_time == 'fc' else None,
+                  imu_bias_tau_s=(float(px4_settings['imu_bias_tau_s']['accel']),
+                                  float(px4_settings['imu_bias_tau_s']['gyro'])))
     link_lock = threading.Lock()
     raw_write = px4.mav.write
 
@@ -469,7 +471,7 @@ def run(flight, out, device):
                    px4_link=dict(imu=imu_stats.summary(), timesync=px4.timesync.summary(),
                                  fc_timesync_requests_answered=px4.fc_timesync_answered,
                                  imu_without_timesync=px4.imu_without_sync, messages=dict(px4.counts),
-                                 imu_bias_restore=dict(paired=px4.imu_bias.paired,
+                                 imu_bias_restore=dict(tau_s=list(px4.imu_bias.tau_s), paired=px4.imu_bias.paired,
                                                        unpaired=px4.imu_bias.unpaired,
                                                        scaled_lag_ms=px4.imu_bias.lag_ms),
                                  # MAVLink sequence gaps: packets PX4 sent that the board never received
