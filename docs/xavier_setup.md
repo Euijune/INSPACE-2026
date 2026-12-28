@@ -44,3 +44,4 @@ The matcher process loads the op from `build/aarch64/lib/` when it exists.
 - Builds, checks and flights take the board lock; a flight waits at most 30 s for it.
 - Memory: the matcher process takes about 2 GB of the 8 GB unified memory (CUDA context, models, the region's orthophoto); it stops itself when less than 100 MB remain available. Run flights with the desktop session (graphical target) off when possible; it holds about 1.5 GB.
 - Board run outputs accumulate in `$REGAIN_BOARD_ROOT/runs/geovins/`; the relay copies each flight's folder to the desktop.
+- UDP receive buffer: `regain/px4_mavlink.py` asks for a 4 MiB socket receive buffer on the SITL link, which the kernel caps at `net.core.rmem_max` (212,992 B by default, about 0.3–0.5 s of PX4 traffic). Since 2026-12-28 the board sets `net.core.rmem_max = 4194304` in `/etc/sysctl.d/90-inspace-mavlink.conf`. The flight controller link (TELEM2, serial) does not use it.
