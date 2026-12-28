@@ -18,6 +18,7 @@
       "FAILED"
     ],
     "native_input_log": true,
+    "decode_grayscale": true,
     "board_wall_limit_s": 4590,
     "finish_timeout_s": 40
   },

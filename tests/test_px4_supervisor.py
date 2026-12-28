@@ -124,7 +124,8 @@ def test_fence_polygon_contains_route_and_builds_px4_items():
     import json
     from regain_sim.native_mission import MissionHorizontalReference
     geofence = json.loads((ROOT / 'configs' / 'sim' / 'px4.json').read_text())['geofence']
-    for route in ('KHU_R1', 'KHU_R2', 'KHU_R3', 'KHU_R4'):
+    for route in ('KHU_R1', 'KHU_R2', 'KHU_R3', 'KHU_R4', 'AMvalley_R1', 'HKairport_R1', 'HKisland_R1', 'AMtown_R1',
+                  'Jeju_R1', 'Yeongdeungpo_R1'):
         payload = json.loads((ROOT / 'configs' / 'geofence' / (route + '.json')).read_text())
         fence = ps.load_fence_polygon(geofence, route, [tuple(payload['launch_enu_m'])])
         assert fence['margin_m'] == 50.0 and len(fence['polygon_enu_m']) <= ps.PX4_MAX_FENCE_VERTICES

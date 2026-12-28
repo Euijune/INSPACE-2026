@@ -200,6 +200,7 @@ def run(flight, out, device):
     from geovins.matcher import MatcherClient
     settings = flight['link']
     px4_settings = flight['px4']
+    decode_gray = bool(settings.get('decode_grayscale', True))
     started = time.monotonic()
     process, conn, info = start_matcher(matcher_settings(flight, out, device), 300.)
     info['ready_wall_s'] = time.monotonic() - started
@@ -372,13 +373,15 @@ def run(flight, out, device):
                 capture_us, sent_us, jpeg, _ = link.receive_frame(image)
                 # every frame in grayscale (8 ms on the Xavier against 18 ms in color, bench/jpeg_decode_2026-12-24);
                 # the host decodes the JPEG in color only for map keyframes
-                gray = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
-                if gray is None or gray.shape[:2] != (cal['height'], cal['width']):
+                # (link.decode_grayscale false: every frame in color, as in the thesis flights)
+                image = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8),
+                                     cv2.IMREAD_GRAYSCALE if decode_gray else cv2.IMREAD_COLOR)
+                if image is None or image.shape[:2] != (cal['height'], cal['width']):
                     raise ValueError('undecodable or wrongly sized camera frame')
                 with slot_lock:
                     if slot[0] is not None:
                         counts['image_replaced'] += 1
-                    slot[0] = (capture_us, clock(), gray, jpeg)
+                    slot[0] = (capture_us, clock(), image, jpeg)
                 counts['image_received'] += 1
         except Exception as exc:
             if not done.wait(1.):   # the desktop closes the image connection right after the end message
@@ -468,7 +471,7 @@ def run(flight, out, device):
     host.finish(float(settings['matcher_timeout_s']))
     ev_log.close()
     imu_log.close()
-    summary = dict(flight_id=flight['flight_id'], configuration=flight['configuration'], route_id=flight['route_id'],
+    summary = dict(flight_id=flight['flight_id'], decode_grayscale=decode_gray, configuration=flight['configuration'], route_id=flight['route_id'],
                    device=device, wall_s=time.monotonic() - wall0, matcher=info, link=counts,
                    px4_link=dict(imu=imu_stats.summary(), timesync=px4.timesync.summary(),
                                  fc_timesync_requests_answered=px4.fc_timesync_answered,
