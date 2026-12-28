@@ -1,77 +1,58 @@
-# REGAIN
+# INSPACE-2026
 
-Code for the master's thesis on **REGAIN (Rejection-Triggered Global Translation Inflation)** for map-aided visual–inertial navigation of a UAV without GNSS.
+GNSS-denied flight of a real quadrotor with [REGAIN](https://github.com/Euijune/REGAIN), a map-aided visual–inertial navigation method. The goal is a flight demonstration at Kyung Hee University (KHU).
 
-When every geographic (map) measurement from a matching request is rejected by the gate, a Kalman filter that is already wrong in global position keeps rejecting the measurements that would correct it. REGAIN responds to such a rejection by inflating the covariance along the horizontal translation shared by the current pose, the stored keyframe poses and the landmarks. Relative geometry is preserved, global position uncertainty grows, and the next correct measurement can pass the gate again.
+A Jetson Xavier NX estimates the drone's position by tracking camera and IMU motion and matching the images to an orthophoto map. PX4 flies the waypoints on that estimate; GNSS is used only for takeoff, hold, landing and emergencies.
 
-The repository contains two filters and three ways to run them:
-
-| | REGAIN system | GeoVINS† (comparison) |
-|---|---|---|
-| Geographic measurement | 2D rigid registration (east, north, yaw) of ALIKED-N16 + LightGlue matches | 3D map-point registration and PnP position (SuperPoint + LightGlue) |
-| Filter | `native/regain_filter` (OpenVINS MSCKF) | `native/geovins_filter` (OpenVINS MSCKF), REGAIN as an optional map-point hook |
-| Open-loop replay of simulation recordings | `drivers/openloop/` | `geovins/replay.py` |
-| Real-flight replay (AerialVL TD_02/06/07) | `drivers/td/` | — |
-| Closed-loop flight, estimator on a Jetson Xavier NX | `drivers/closedloop/` | `geovins/fly.py` |
-
-The same C++ source builds for the x86 replay machine and for the Xavier (aarch64); the experiment branches differ only in the driver that feeds the filter.
-
-## Layout
+## Two evaluations, one onboard estimator
 
 ```
-native/       C++ filters and the joint-initialization solver (build.sh per component)
-regain/       Python package shared by every driver (matching, joint initialization and catch-up,
-              filter session, maps and surfaces, scoring); Python 3.6 compatible for the board
-drivers/      openloop/ (record, replay), td/ (AerialVL replay), closedloop/ (desktop relay, board host)
-geovins/      GeoVINS† host, matcher process, seeds, reprojection, relay and replay
-sim/          Gazebo + PX4 SITL: ROS 2 package, launcher with an estimator hook, mission supervisor,
-              GNSS bridge and error model, airframes, worlds, camera mount plugin
-configs/      observation noise, gates, cameras, routes, filter and flight settings
-scripts/      builds, data linking, board deployment, smoke tests
-third_party/  pinned versions and local patches (PX4, OpenVINS)
-docs/         per-area documentation
+HiTL simulation   Gazebo camera + IMU ──► Xavier NX ──► PX4 SITL ──► Gazebo vehicle
+Real flight       C270 camera + FC IMU ──► Xavier NX ──► KOA FC (PX4) ──► S500 motors
 ```
 
-## Requirements
+In the HiTL simulation the whole estimator runs on the real Xavier NX; the flight controller (FC), vehicle and sensors are simulated. The FC stays out of the loop because its vendor firmware cannot send motor outputs to a simulator, and rebuilding it would put the flight setup at risk.
 
-- **Desktop / replay machine:** Ubuntu 22.04, ROS 2 Humble, Gazebo Harmonic, PX4 v1.17.0 with `third_party/px4/px4.patch`, Micro-XRCE-DDS-Agent v3.0.1, OpenVINS (commit in `third_party/VERSIONS.md`), Eigen, OpenCV 4, Ceres 2.0, a CUDA GPU, and a Python 3.10 environment with PyTorch, kornia, OpenCV, SciPy and rasterio (`$REGAIN_PYTHON`).
-- **Board:** Jetson Xavier NX with JetPack 4.6 (CUDA 10.2), Python 3.6 with PyTorch 1.10; see `docs/xavier_setup.md`.
-- **Data** (not in this repository): reference maps (orthophoto and DSM per region), Gazebo environments and routes, C270 camera profiles, matcher weights, recordings, AerialVL records. They are in the REGAIN dataset at `REGAIN_DATA` (default `/data/regain_dataset`, on the desktop and on the board; the board runtime is `/data/regain_runtime`).
+## Status (2026-12-24)
 
-Environment variables: `REGAIN_DATA`, `REGAIN_RUNS` (outputs, default `~/regain_runs`), `REGAIN_PYTHON`, `REGAIN_BOARD` (ssh target or `~/.ssh/config` alias of the board, default `xavier`), `REGAIN_BOARD_ROOT` (default `~/REGAIN`), `PX4_ROOT`.
+- **HiTL simulation:** working. The PX4 link is being moved from uXRCE-DDS to MAVLink, as on the real drone.
+- **Real flight:** the MAVLink link to the FC is tested over USB. The onboard flight program is not written yet.
 
-## Build
+First HiTL flights, horizontal RMSE in metres (one flight per route):
+
+| Configuration | KHU R1 | KHU R2 | KHU R3 | Mean |
+|---|---:|---:|---:|---:|
+| GeoVINS† (our implementation) | 9.18 | initialization timed out | 7.14 | – |
+| + reprojection + REGAIN, SuperPoint | 14.26 | 1.69 | 2.18 | 6.04 |
+| + reprojection + REGAIN, ALIKED | 1.78 | 1.49 | 1.96 | 1.74 |
+
+## Steps to real flight
+
+| Stage | Test |
+|---|---|
+| **S0** (started) | On the ground, propellers off: Xavier–FC link and camera timing |
+| **S1** | Fly on GNSS and record data for replay |
+| **S2** | Fly on GNSS with the estimator running onboard, its output unused |
+| **S3** | Fly a short segment on the estimate |
+| **S4** | Fly the full route at KHU on the estimate |
+
+## Run a HiTL flight
+
+Set up the [simulator](docs/simulation.md) and the [Xavier NX](docs/xavier_setup.md) once. The maps and model weights are read from `/data/regain_dataset` (not in this repository). Then, on the desktop:
 
 ```bash
-native/regain_filter/build.sh  /path/to/open_vins     # build/<arch>/bin/native_regain
-native/geovins_filter/build.sh /path/to/open_vins     # build/<arch>/bin/native_geovins
-native/joint_init/build.sh     /path/to/ceres_prefix  # build/<arch>/bin/joint_init
-scripts/build_sim.sh                                  # ROS 2 package and Gazebo plugin into build/
-third_party/px4/setup_px4.sh   /path/to/PX4-Autopilot # PX4 v1.17.0 + patch (or point PX4_ROOT at an existing build)
+export REGAIN_BOARD=xavier REGAIN_BOARD_ROOT='~/INSPACE-2026' PX4_ROOT=$PWD/build/px4
+source sim/launch/env.sh
+geovins/deploy.sh        # after code changes
+python3 geovins/fly.py --route KHU_R1 --configuration reprojection_regain_aliked --out runs/KHU_R1_test
 ```
 
-Board: `scripts/board/deploy.sh` and `scripts/board/sync_data.sh` (copies the maps, weights and tiles the board reads to `/data/regain_dataset` on the board), then on the board `scripts/board/build.sh` (native filter, joint initialization, ALIKED CUDA operator). GeoVINS† on the board: `geovins/deploy.sh`.
+The result is in `runs/KHU_R1_test/score.json`.
 
-## Run
+## More
 
-```bash
-# Open loop: record one route in Gazebo, then replay it with one method and delay schedule
-drivers/openloop/record.py --route KHU_R1 --out $REGAIN_RUNS/recordings/KHU_R1
-drivers/openloop/replay.py --route KHU_R2 --method REGAIN --delay 7411 --score --out $REGAIN_RUNS/openloop/KHU_R2_REGAIN
-
-# AerialVL real-flight record
-drivers/td/replay.py --record td07 --method REGAIN --score --out $REGAIN_RUNS/td/td07_REGAIN
-
-# Closed loop with the estimator on the Xavier
-drivers/closedloop/fly.py --route KHU_R1 --method REGAIN --out $REGAIN_RUNS/closedloop/KHU_R1_REGAIN
-
-# GeoVINS†: closed loop (geovins | reprojection | reprojection_regain) and offline replay
-geovins/fly.py --route KHU_R1 --configuration reprojection_regain --out $REGAIN_RUNS/geovins/KHU_R1
-geovins/replay.py RECORD OUT --inflation both
-```
-
-Methods: `none`, `independent` (per-position inflation), `fut`, `fut-capped`, `REGAIN`. Smoke tests for each area are in `scripts/smoke/`.
-
-## Documentation
-
-`docs/simulation.md`, `docs/openloop.md`, `docs/td.md`, `docs/closedloop.md`, `docs/xavier_setup.md`, `docs/geovins.md`; native command protocol in `native/regain_filter/src/PROTOCOL.md`; development rules in `docs/CONVENTIONS.md`; where each module came from in `docs/provenance/`.
+- [Estimator, configurations and outputs](docs/geovins.md)
+- [MAVLink link and FC bench test](docs/mavlink.md)
+- [Flight controller: firmware, settings and change log](firmware/koafc/README.md)
+- [2D version from the thesis](docs/closedloop.md)
+- [Code layout and conventions](docs/CONVENTIONS.md)
