@@ -56,7 +56,7 @@ A full route takes one to three minutes on one RTX 4090.
 ## Recording a route
 
 ```bash
-export PX4_ROOT=... XRCE_AGENT=...                      # simulator setup, see simulation.md
+export PX4_ROOT=...                                     # simulator setup, see simulation.md
 REGAIN_PYTHON=/path/to/torch/python python drivers/openloop/record.py --route KHU_R1 [--route-cutoff-s 60]
 ```
 

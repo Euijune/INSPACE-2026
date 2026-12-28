@@ -301,7 +301,7 @@ class Px4State(object):
 
 # ---- supervisor ---------------------------------------------------------------------------------------------------
 class MissionSupervisor(object):
-    """``opt``: the options of ``sim/mission/supervisor.py``. ``transport``: NativeMissionTransport on the PX4 link.
+    """``opt``: the options of ``parse_arguments()``. ``transport``: NativeMissionTransport on the PX4 link.
     ``io``: object with ``publish_event(text)``, ``publish_progress(text)``, ``publish_known_start(seed_dict)``,
     ``health()`` (estimator health dict or None) and ``latest_ev()`` ((timestamp_sample_us, north, east) or None)."""
 

@@ -1,18 +1,3 @@
-diff --git a/.gitmodules b/.gitmodules
-index 4061b65c11..6501ee09e2 100644
---- a/.gitmodules
-+++ b/.gitmodules
-@@ -72,6 +72,10 @@
- 	path = src/lib/heatshrink/heatshrink
- 	url = https://github.com/PX4/heatshrink.git
- 	branch = px4
-+[submodule "src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client-v3"]
-+	path = src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client-v3
-+	url = https://github.com/PX4/Micro-XRCE-DDS-Client.git
-+	branch = px4-release/3
- [submodule "Tools/simulation/gz"]
- 	path = Tools/simulation/gz
- 	url = https://github.com/PX4/PX4-gazebo-models.git
 diff --git a/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt b/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
 index 4cf43413f6..c61b8cc172 100644
 --- a/ROMFS/px4fmu_common/init.d-posix/airframes/CMakeLists.txt
@@ -42,18 +27,6 @@ index ee24d195a7..085dcfd6a5 100644
  		${gz_command} ${gz_sub_command} --verbose=${GZ_VERBOSE:=1} -r -s "${PX4_GZ_WORLDS}/${PX4_GZ_WORLD}.sdf" &
  
  		if [ -z "${HEADLESS}" ]; then
-diff --git a/boards/px4/sitl/default.px4board b/boards/px4/sitl/default.px4board
-index ebe4f4ca5b..46ded5d265 100644
---- a/boards/px4/sitl/default.px4board
-+++ b/boards/px4/sitl/default.px4board
-@@ -60,6 +60,7 @@ CONFIG_MODULES_TEMPERATURE_COMPENSATION=y
- CONFIG_MODULES_UUV_ATT_CONTROL=y
- CONFIG_MODULES_UUV_POS_CONTROL=y
- CONFIG_MODULES_UXRCE_DDS_CLIENT=y
-+CONFIG_UXRCE_DDS_CLIENT_USE_DDS_V3=y
- CONFIG_MODULES_VTOL_ATT_CONTROL=y
- CONFIG_SYSTEMCMDS_ACTUATOR_TEST=y
- CONFIG_SYSTEMCMDS_BSONDUMP=y
 diff --git a/src/modules/simulation/gz_bridge/CMakeLists.txt b/src/modules/simulation/gz_bridge/CMakeLists.txt
 index aa4b1be37e..c3ce51b759 100644
 --- a/src/modules/simulation/gz_bridge/CMakeLists.txt
@@ -91,78 +64,12 @@ index 7fc65c8b5b..e7d94b2c9b 100644
  if(NOT DEFINED ENV{GZ_DISTRO} OR NOT "$ENV{GZ_DISTRO}"  STREQUAL "harmonic")
      find_package(gz-transport NAMES gz-transport gz-transport14 gz-transport13)
      find_package(gz-sim NAMES gz-sim gz-sim9 gz-sim8)
-diff --git a/src/modules/uxrce_dds_client/CMakeLists.txt b/src/modules/uxrce_dds_client/CMakeLists.txt
-index e5fc481543..61c7548d2b 100644
---- a/src/modules/uxrce_dds_client/CMakeLists.txt
-+++ b/src/modules/uxrce_dds_client/CMakeLists.txt
-@@ -35,8 +35,12 @@ if(${CMAKE_VERSION} VERSION_LESS_EQUAL "3.15")
- 	message(WARNING "skipping uxrce_dds_client, Micro-XRCE-DDS-Client needs to be fixed to work with CMAKE_VERSION ${CMAKE_VERSION}")
- 
- else()
--
--	set(microxrceddsclient_src_dir   ${CMAKE_CURRENT_SOURCE_DIR}/Micro-XRCE-DDS-Client)
-+	if(CONFIG_UXRCE_DDS_CLIENT_USE_DDS_V3)
-+		message(WARNING "Using Micro-XRCE-DDS-Client v3 for uxrce_dds_client module")
-+		set(microxrceddsclient_src_dir   ${CMAKE_CURRENT_SOURCE_DIR}/Micro-XRCE-DDS-Client-v3)
-+	else()
-+		set(microxrceddsclient_src_dir   ${CMAKE_CURRENT_SOURCE_DIR}/Micro-XRCE-DDS-Client)
-+	endif()
- 	set(microxrceddsclient_build_dir ${CMAKE_CURRENT_BINARY_DIR})
- 
- 	px4_add_git_submodule(TARGET git_micro_xrce_dds_client PATH "${microxrceddsclient_src_dir}")
-diff --git a/src/modules/uxrce_dds_client/Kconfig b/src/modules/uxrce_dds_client/Kconfig
-index 6573e0cc0b..5806c94516 100644
---- a/src/modules/uxrce_dds_client/Kconfig
-+++ b/src/modules/uxrce_dds_client/Kconfig
-@@ -3,3 +3,10 @@ menuconfig MODULES_UXRCE_DDS_CLIENT
- 	default n
- 	---help---
- 		Enable support for the UXRCE-DDS Client
-+
-+menuconfig UXRCE_DDS_CLIENT_USE_DDS_V3
-+depends on MODULES_UXRCE_DDS_CLIENT
-+	bool "use DDS v3"
-+	default n
-+	---help---
-+		Enable support for Micro-XRCE-DDS-Client version 3.
-diff --git a/src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client-v3 b/src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client-v3
-new file mode 160000
-index 0000000000..c88fb537e8
---- /dev/null
-+++ b/src/modules/uxrce_dds_client/Micro-XRCE-DDS-Client-v3
-@@ -0,0 +1 @@
-+Subproject commit c88fb537e89a1095c49a6a535a55378d4c14cf2c
-diff --git a/src/modules/uxrce_dds_client/dds_topics.yaml b/src/modules/uxrce_dds_client/dds_topics.yaml
-index 7cc39d199c..2628bb1704 100644
---- a/src/modules/uxrce_dds_client/dds_topics.yaml
-+++ b/src/modules/uxrce_dds_client/dds_topics.yaml
-@@ -108,6 +108,20 @@ publications:
-     type: px4_msgs::msg::GimbalDeviceAttitudeStatus
-     rate_limit: 20.
- 
-+  - topic: /fmu/out/estimator_aid_src_aux_global_position
-+    type: px4_msgs::msg::EstimatorAidSource2d
-+    rate_limit: 5.
-+
-+  - topic: /fmu/out/estimator_aid_src_ev_pos
-+    type: px4_msgs::msg::EstimatorAidSource2d
-+    rate_limit: 20.
-+  - topic: /fmu/out/estimator_aid_src_ev_hgt
-+    type: px4_msgs::msg::EstimatorAidSource1d
-+    rate_limit: 20.
-+  - topic: /fmu/out/estimator_aid_src_ev_yaw
-+    type: px4_msgs::msg::EstimatorAidSource1d
-+    rate_limit: 20.
-+
- # Create uORB::Publication
- subscriptions:
-   - topic: /fmu/in/register_ext_component_request
 diff --git a/ROMFS/px4fmu_common/init.d-posix/airframes/4100_gz_s500_nav b/ROMFS/px4fmu_common/init.d-posix/airframes/4100_gz_s500_nav
 new file mode 100644
 index 0000000000..e7917a58fe
 --- /dev/null
 +++ b/ROMFS/px4fmu_common/init.d-posix/airframes/4100_gz_s500_nav
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,58 @@
 +#!/bin/sh
 +#
 +# @name Gazebo S500 downward-camera navigation vehicle
@@ -217,9 +124,6 @@ index 0000000000..e7917a58fe
 +param set-default SIM_GZ_EC_MAX4 1000
 +
 +param set-default MPC_THR_HOVER 0.60
-+# Gazebo is the sole simulation clock. Agent/PX4 wall-clock synchronization
-+# would subtract an offset from Gazebo capture timestamps.
-+param set-default UXRCE_DDS_SYNCT 0
 +param set-default EKF2_EV_CTRL 15
 +param set-default EKF2_HGT_REF 3
 +param set-default EKF2_EV_DELAY 0

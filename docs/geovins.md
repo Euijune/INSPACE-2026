@@ -22,14 +22,15 @@ The thesis reports the first three configurations (`configs/geovins/configuratio
 | `geovins/estimator.py` | Filter host (`regain.filter.estimator`) with the GeoVINS request policy: seed requests at the known start and turned to its EKF2 heading, no map retrieval |
 | `geovins/host.py` | Camera/IMU events, one map request at a time, external-vision output |
 | `geovins/board_flight.py`, `geovins/board/run_flight.sh` | Board side of a closed-loop flight |
-| `geovins/relay.py` | Desktop route estimator (simulator hook, `docs/simulation.md`): board start, link, PX4 external vision and health |
+| `geovins/relay.py` | Desktop route estimator (simulator hook, `docs/simulation.md`): board start, camera frames to the board, board outputs back |
+| `geovins/link.py` | Wire format of the desktop–board control and image connections |
 | `geovins/fly.py` | One closed-loop flight and its score |
 | `geovins/replay.py` | Filter replay of a recorded flight with identical inputs, inflation off and/or on |
 | `geovins/score.py` | Flight and replay scoring (evaluation only) |
 | `geovins/deploy.sh`, `geovins/board/setup.sh` | Board copy and native build (board data: `scripts/board/sync_data.sh`) |
 | `configs/geovins/` | Configurations, filter/matcher settings, link settings |
 
-The wire format between desktop and board is `drivers/closedloop/link.py` (shared with the REGAIN closed loop). The surfaces of the maps (map v3) and the routes are those of REGAIN (`configs/regain/`).
+The wire format between desktop and board is `geovins/link.py`. The surfaces of the maps (map v3) and the routes are those of REGAIN (`configs/regain/`).
 
 ## Setup
 
@@ -48,7 +49,7 @@ Board (Jetson Xavier NX, JetPack 4.6), from the desktop:
 REGAIN_BOARD=<ssh target> geovins/deploy.sh
 ```
 
-It copies `regain/`, `geovins/`, `native/`, `configs/` and `drivers/closedloop/link.py` to `$REGAIN_BOARD_ROOT` (default `~/REGAIN`), copies the tile geometries to `build/data/geovins/tiles` there, links the board's map v3 arrays and SuperPoint/LightGlue weights into `~/regain_dataset` (`geovins/board/data_links.tsv`) and builds `native_geovins` under `~/REGAIN/.board.lock` with the runtime prefix (Boost 1.65): `REGAIN_EXTRA_CXXFLAGS=-I<prefix>/include REGAIN_EXTRA_LDLIBS="-L<prefix>/lib/aarch64-linux-gnu -l:libboost_system.so.1.65.1"`. `joint_init` must be built on the board as well (`native/joint_init/build.sh` with the runtime Ceres). The board Python is `env36` of `~/h56_geovins_msckf/runtime` (`REGAIN_BOARD_PYTHON`; PyTorch 1.10 with CUDA).
+It copies `regain/`, `geovins/`, `native/` and `configs/` to `$REGAIN_BOARD_ROOT` (default `~/REGAIN`), copies the tile geometries to `build/data/geovins/tiles` there, links the board's map v3 arrays and SuperPoint/LightGlue weights into `~/regain_dataset` (`geovins/board/data_links.tsv`) and builds `native_geovins` under `~/REGAIN/.board.lock` with the runtime prefix (Boost 1.65): `REGAIN_EXTRA_CXXFLAGS=-I<prefix>/include REGAIN_EXTRA_LDLIBS="-L<prefix>/lib/aarch64-linux-gnu -l:libboost_system.so.1.65.1"`. `joint_init` must be built on the board as well (`native/joint_init/build.sh` with the runtime Ceres). The board Python is `env36` of `~/h56_geovins_msckf/runtime` (`REGAIN_BOARD_PYTHON`; PyTorch 1.10 with CUDA).
 
 ## Closed-loop flight
 

@@ -13,8 +13,7 @@ This repository is the single code base for the REGAIN thesis experiments: REGAI
 | `regain/` | Shared Python package (matching, joint initialization and catch-up, filter session, maps and surfaces, configuration, paths) |
 | `drivers/openloop/` | Record a route in Gazebo; replay a recording with one method |
 | `drivers/td/` | Replay an AerialVL TD record |
-| `drivers/closedloop/` | Desktop side of a closed-loop flight and the board host (`drivers/closedloop/board/`) |
-| `geovins/` | GeoVINS† host: matcher processes, seeds, reprojection |
+| `geovins/` | GeoVINS† closed loop: desktop relay, board process (estimator host, matchers, mission supervisor, MAVLink link), wire format, scoring |
 | `sim/` | ROS 2 packages, PX4 patch, airframe and worlds, Gazebo plugins, GNSS error model, SITL launcher, mission supervisor |
 | `configs/` | Versioned settings (observation noise, gates, cameras, routes, matcher settings) |
 | `scripts/` | Build, data linking, board deployment, smoke tests |
@@ -36,7 +35,7 @@ Build outputs go to `build/` and run outputs to `$REGAIN_RUNS`; both are outside
 
 ## Code
 
-- Everything under `regain/`, `drivers/closedloop/board/`, and the board-side parts of `geovins/` runs on the board under Python 3.6. Keep it 3.6-compatible: no `dataclasses`, no `from __future__ import annotations`, no walrus operator, no `f"{x=}"`, no positional-only parameters, no `list[int]`-style generics.
+- Everything under `regain/` and the board-side parts of `geovins/` runs on the board under Python 3.6. Keep it 3.6-compatible: no `dataclasses`, no `from __future__ import annotations`, no walrus operator, no `f"{x=}"`, no positional-only parameters, no `list[int]`-style generics.
 - Desktop/server-only scripts may use Python 3.10.
 - Modules are named by what they do, not by hypothesis IDs (no `h74_`, `c65b`, `r2`, `H80` in new names). Keep a provenance table instead (below).
 - Choose one working version per component: the latest version that supports every configuration the thesis reports. Exact byte equality with flown code is not required; intended behaviour is.

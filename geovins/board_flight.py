@@ -17,7 +17,7 @@ supervisor's arguments and input files.
    board clock; the mission supervisor (``sim/mission/px4_supervisor.py``) reads the rest of PX4's messages and
    sends the mission, commands and parameters on the same link.
 3. The host listens on the control and image ports, prints ``READY control=<port> image=<port>`` and accepts the
-   desktop, whose configuration message must name the same flight (wire format: ``drivers/closedloop/link.py``).
+   desktop, whose configuration message must name the same flight (wire format: ``geovins/link.py``).
    The desktop sends only camera frames (a stand-in for the C270); the board sends back the mission events (``M``),
    the landing deadline after an abort (``G``), the mission result (``D``) and its status (``Q``).
 4. Threads: the PX4 reader, the image reader (keep-last-1) and the control reader. The main thread feeds PX4 messages
@@ -43,11 +43,9 @@ import time
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / 'drivers' / 'closedloop'))
 
-import link  # noqa: E402  (drivers/closedloop/link.py: wire format shared with the REGAIN closed loop)
 from regain import paths  # noqa: E402
-from geovins import config  # noqa: E402
+from geovins import config, link  # noqa: E402
 
 
 class SimClock(object):

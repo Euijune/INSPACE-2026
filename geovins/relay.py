@@ -11,7 +11,7 @@ Started by ``sim/launch/launch_route.py --route-estimator geovins/relay.py`` as 
    The flight file also carries the mission supervisor's arguments and input files (``RUN_DIR/mission/
    supervisor_arguments.json``): the board runs the mission (``sim/mission/px4_supervisor.py``).
 2. It starts ``geovins/board/run_flight.sh`` on the board over ssh, waits for the host's ``READY`` line, connects the
-   control and image connections (``drivers/closedloop/link.py``) and writes ``RUN_DIR/estimator_ready.json`` with
+   control and image connections (``geovins/link.py``) and writes ``RUN_DIR/estimator_ready.json`` with
    ``mission_supervisor: estimator`` once the board accepted the flight; the launcher then starts no supervisor.
 3. The board talks to PX4 over MAVLink only (IMU, TIMESYNC, external vision, mission, parameters). The desktop sends
    only camera frames: the newest Gazebo frame not yet sent, JPEG-encoded with the C270 tables, whenever the image
@@ -40,11 +40,9 @@ import uuid
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / 'drivers' / 'closedloop'))
 
-import link  # noqa: E402
 from regain import paths  # noqa: E402
-from geovins import config  # noqa: E402
+from geovins import config, link  # noqa: E402
 
 SSH_OPTIONS = ('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=10',
                '-o', 'ServerAliveCountMax=3')

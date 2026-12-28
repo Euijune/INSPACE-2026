@@ -1,4 +1,5 @@
-"""Wire format between the desktop relay and the board host of a closed-loop flight.
+"""Wire format between the desktop relay (``geovins/relay.py``) and the board process (``geovins/board_flight.py``)
+of a closed-loop GeoVINS† flight.
 
 The desktop opens two TCP connections to the board:
 
@@ -12,22 +13,17 @@ Control messages:
 kind      direction  payload
 ========  =========  ==============================================================================
 ``C``     d -> b     JSON flight configuration (calibration, launch pose, route, method)
-``I``     d -> b     ``IMU`` struct: desktop simulation clock at send, sample stamp (us), gyro, accel
-``P``     d -> b     mission event JSON (``/regain/mission/events``)
-``S``     d -> b     known-start JSON (``/regain/mission/known_start``)
 ``E``     d -> b     end of the flight
 ``R``     b -> d     JSON, once: the host and its matchers are ready
-``V``     b -> d     JSON external-vision output ``{'ev': ..., 'board_now_us': ...}``
 ``Q``     b -> d     JSON host status (after events and at least every 0.1 s)
 ``X``     b -> d     JSON host failure
-``M``     b -> d     mission event JSON of the board's supervisor (GeoVINS† MAVLink flights)
+``M``     b -> d     mission event JSON of the board's mission supervisor
 ``G``     b -> d     JSON ``remaining_wall_s`` of a landing after an abort (board supervisor)
 ``D``     b -> d     JSON mission result (board supervisor), once
 ========  =========  ==============================================================================
 
-``I``, ``P``, ``S`` and ``V`` belong to the 2D-rigid REGAIN closed loop (``drivers/closedloop``), whose desktop relay
-still forwards the IMU and publishes the external vision. GeoVINS† flights use ``C``, ``R``, ``Q``, ``X``, ``M``,
-``G``, ``D`` and ``E``: the board talks to PX4 itself over MAVLink.
+The board talks to PX4 itself over MAVLink (``docs/mavlink.md``); the desktop sends only the configuration, the
+camera frames and the end of the flight.
 
 Python 3.6 compatible (the board side runs on JetPack 4.6).
 """
@@ -36,7 +32,6 @@ import struct
 import time
 
 HEAD = struct.Struct('<cI')
-IMU = struct.Struct('<qq6d')            # desktop sim clock at send (us), sample stamp (us), wx wy wz ax ay az
 FRAME = struct.Struct('<4sqqIQ')        # magic, capture stamp (us), desktop sim clock at send (us), JPEG bytes, encode ns
 FRAME_TRAILER = struct.Struct('<Q')     # desktop send duration (ns)
 FRAME_MAGIC = b'RGJ1'

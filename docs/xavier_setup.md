@@ -23,7 +23,7 @@ From the desktop, with `REGAIN_BOARD` set to the board's ssh target (an `~/.ssh/
 scripts/board/deploy.sh                                  # rsync the repository to ~/REGAIN (build/, runs/ untouched)
 scripts/board/sync_data.sh    # maps, weights and tiles the board reads -> /data/regain_dataset on the board
 ssh $REGAIN_BOARD 'cd ~/REGAIN && scripts/board/build.sh'        # native_regain (~11 min), joint_init, ALIKED op
-ssh $REGAIN_BOARD 'cd ~/REGAIN && source scripts/board/env.sh && $REGAIN_BOARD_PYTHON -B drivers/closedloop/board/check.py'
+geovins/deploy.sh                                        # GeoVINS† board code and native_geovins (docs/geovins.md)
 ```
 
 `build.sh` builds what is missing (or the named steps; `--force` rebuilds) under the board lock:
@@ -36,13 +36,11 @@ ssh $REGAIN_BOARD 'cd ~/REGAIN && source scripts/board/env.sh && $REGAIN_BOARD_P
 
 The matcher process loads the op from `build/aarch64/lib/` when it exists.
 
-`check.py` prints a JSON report: the Python version and imports of `regain` and the board host, whether both native binaries load, CUDA availability and the ALIKED op's agreement with the CPU kernel. With `--frame JPG --pose JSON --route-id ID --flight-height-m H` it also starts the flight's matcher process and runs one seed and one tracking request on that frame (for example a hold frame of a recording and its `hold_start_ekf2.json`).
-
 `scripts/board/sync_data.sh` copies from the desktop dataset the files the board reads (array-backed maps, weights, GeoVINS tiles) into `/data/regain_dataset` on the board, as real files.
 
 ## Operating notes
 
-- The board must stay on the wired link (the desktop connects to the board's address resolved from `REGAIN_BOARD` with `ssh -G`); the control and image ports are 5656 and 5657 (`configs/closedloop/flight.json`).
+- The board must stay on the wired link (the desktop connects to the board's address resolved from `REGAIN_BOARD` with `ssh -G`); the control and image ports are 5656 and 5657 (`configs/geovins/flight.json`); the PX4 MAVLink link uses UDP 14591 on the board in SITL and TELEM2 on the flight controller (`docs/mavlink.md`).
 - Builds, checks and flights take the board lock; a flight waits at most 30 s for it.
 - Memory: the matcher process takes about 2 GB of the 8 GB unified memory (CUDA context, models, the region's orthophoto); it stops itself when less than 100 MB remain available. Run flights with the desktop session (graphical target) off when possible; it holds about 1.5 GB.
-- Board run outputs accumulate in `~/REGAIN/runs/closedloop/`; the relay copies each flight's folder to the desktop.
+- Board run outputs accumulate in `$REGAIN_BOARD_ROOT/runs/geovins/`; the relay copies each flight's folder to the desktop.

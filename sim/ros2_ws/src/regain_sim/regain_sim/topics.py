@@ -1,10 +1,9 @@
-"""ROS 2 topic contract between the simulator side and a route estimator.
+"""ROS 2 topics on the simulation desktop (Gazebo sensors and mission records).
 
 Sensor topics come from the Gazebo bridge (``config/bridge_base.yaml`` and the
-IMU bridge written per run). Mission topics are published by the mission
-supervisor. A route estimator publishes its PX4 external-vision odometry and a
-health message; the supervisor hands ROUTE to the estimator only after the
-health message reports a geographically initialized, accepted estimate.
+IMU bridge written per run). Mission topics carry the mission supervisor's
+events for the desktop recorders and the GNSS bridge. PX4 itself is reached
+over MAVLink only (``docs/mavlink.md``).
 """
 
 # Gazebo bridge (simulation time stamps).
@@ -22,11 +21,6 @@ MISSION_PROGRESS = '/regain/mission/native_progress'
 # One-shot EKF2 hold-start seed (std_msgs/String JSON, latched).
 KNOWN_START = '/regain/mission/known_start'
 KNOWN_START_POLICY = 'target_altitude_known_start'
-
-# Route estimator -> mission supervisor (std_msgs/String JSON).
-ESTIMATOR_HEALTH = '/regain/estimator/health'
-# Route estimator -> PX4 EKF2 (px4_msgs/VehicleOdometry).
-PX4_VISUAL_ODOMETRY = '/fmu/in/vehicle_visual_odometry'
 
 
 def mission_event_qos():

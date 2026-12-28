@@ -6,7 +6,7 @@ Two flight modes use the same procedure:
 
 | Mode | GNSS during ROUTE | Who navigates ROUTE | Used for |
 |---|---|---|---|
-| `closed-loop` | sent, not fused by EKF2 in ROUTE (`closed_loop_route_gnss` in `configs/sim/gnss.json`; `withheld` stops the fixes) | the route estimator (REGAIN or GeoVINS† on the Xavier, through `drivers/closedloop/`) | closed-loop evaluation |
+| `closed-loop` | sent, not fused by EKF2 in ROUTE (`closed_loop_route_gnss` in `configs/sim/gnss.json`; `withheld` stops the fixes) | the route estimator (GeoVINS† + reprojection + REGAIN on the Xavier, `geovins/`) | closed-loop evaluation |
 | `recording` | sent | PX4 on GNSS | recording camera and IMU input for open-loop replay (`drivers/openloop/`), smoke tests |
 
 ## Components
@@ -14,12 +14,12 @@ Two flight modes use the same procedure:
 | Path | Role |
 |---|---|
 | `sim/launch/launch_route.py` | Launcher: prepares the run folder and starts every process of one flight |
-| `sim/mission/supervisor.py` | Mission supervisor: mission upload, takeoff, hold, EKF2 source switches, ROUTE, landing |
+| `sim/mission/px4_supervisor.py` | Mission supervisor over MAVLink: mission upload, takeoff, hold, EKF2 source switches, ROUTE, landing |
 | `sim/mission/profiles.py` | Varying speed and altitude ROUTE profiles |
 | `sim/mission/hold_release.py` | ROUTE start triggered by a live estimator during recordings |
 | `sim/mission/route_seed.py` | EKF2 start point (hold start and ROUTE start) |
 | `sim/gnss/` | Simulated GNSS receiver (HIL_GPS) and its error model |
-| `sim/ros2_ws/src/regain_sim` | ROS 2 package: topic contract, bridge configuration, mission upload over MAVLink, geodesy |
+| `sim/ros2_ws/src/regain_sim` | ROS 2 package: Gazebo sensor and mission-record topics, bridge configuration, mission upload over MAVLink, geodesy |
 | `sim/px4/` | Airframe overlay, vehicle models and the seven world files |
 | `sim/gz_plugins/` | Camera-mount plugin that holds the camera rigidly below the body |
 | `configs/sim/` | Routes, camera profile, GNSS model, PX4 boot parameters and EKF2 source profiles |
@@ -38,7 +38,7 @@ Two flight modes use the same procedure:
    ```bash
    scripts/build_sim.sh                 # ROS 2 package, Gazebo plugin, pymavlink and pyulog into build/
    ```
-   PX4 talks to the flight over MAVLink only: no Micro-XRCE-DDS-Agent, and the launcher removes PX4's `uxrce_dds_client` from each flight's rootfs. (`--with-agent` and px4_msgs are only needed by the not yet ported 2D-rigid REGAIN closed loop, `docs/closedloop.md`.) Versions are listed in `third_party/VERSIONS.md`.
+   PX4 talks to the flight over MAVLink only; the launcher removes PX4's `uxrce_dds_client` start from each flight's rootfs. Versions are listed in `third_party/VERSIONS.md`.
 4. In every shell that runs a flight: `source sim/launch/env.sh`. It also puts the ROS 2 Python interpreter first on `PATH`, so a conda environment does not shadow it.
 
 ## Running a flight
@@ -47,7 +47,7 @@ Two flight modes use the same procedure:
 source sim/launch/env.sh
 python3 sim/launch/launch_route.py --route KHU_R1 --mode closed-loop \
     --run-dir RUN/runtime --score-dir RUN/scoring \
-    --route-estimator drivers/closedloop/<relay executable> \
+    --route-estimator geovins/relay.py \
     --sensor-recorder sim/launch/record_truth.py
 ```
 
@@ -75,10 +75,10 @@ Main options (`--help` lists all):
 | WARMUP | The supervisor confirms the GNSS EKF2 profile (`EKF2_GPS_CTRL 3`, `EKF2_EV_CTRL 0`, GNSS height reference `EKF2_HGT_REF 1`), sets the EKF origin to the launch point, uploads the mission at PX4's measured launch altitude plus the hold height, waits until PX4 telemetry has been ready for 2 s, then commands takeoff and arms. |
 | TAKEOFF | AUTO_TAKEOFF at 5 m/s to the hold height; the phase ends 2 s after PX4 enters AUTO_LOITER. |
 | ROUTE_AUX_WARMUP | GNSS hold. The EKF2 start point is written (`hold_start_ekf2.json`) and published once on the known-start topic. closed-loop: wait for the estimator's health message (below), at most 90 s from the hold start. recording: wait `--hold-s` or the release event. |
-| ROUTE_HANDOVER | closed-loop: EKF2 switches to `EKF2_GPS_CTRL 0`, `EKF2_EV_CTRL 15`, `EKF2_HGT_REF 0`: the barometer becomes the height reference until the landing; the external-vision height is an aid whose bias EKF2 estimates; done when EKF2 fuses external-vision position, height, velocity and yaw and no GNSS (15 s limit). recording: GNSS stays. |
+| ROUTE_HANDOVER | closed-loop: EKF2 switches to `EKF2_GPS_CTRL 0`, `EKF2_EV_CTRL 13`, `EKF2_HGT_REF 0`: external-vision horizontal position, velocity and yaw, the barometer as the height reference until the landing; done when PX4 echoes the parameters and follows the external vision (`docs/mavlink.md`; 15 s limit). recording: GNSS stays. |
 | ROUTE | AUTO_MISSION at 10 m/s (or the profile's speeds), 15 m acceptance radius; `route_start_ekf2.json` is written. In closed-loop flights GNSS fixes keep arriving as from a real receiver, EKF2 does not fuse them (`EKF2_GPS_CTRL 0`); the PX4 geofence checks them (`GF_SOURCE 1`). |
-| LAND_EV_WARMUP | closed-loop: GNSS returns beside external vision (`EKF2_GPS_CTRL 3`, `EKF2_EV_CTRL 14`) until EKF2 fuses it (150 s limit). |
-| LAND_HANDOVER | closed-loop: external vision off (`EKF2_EV_CTRL 0`, `EKF2_HGT_REF 0`). |
+| LAND_EV_WARMUP | closed-loop: GNSS returns beside external vision (`EKF2_GPS_CTRL 3`, `EKF2_EV_CTRL 12`, `EKF2_HGT_REF 1`) until PX4's position agrees with GNSS (150 s limit). |
+| LAND_HANDOVER | closed-loop: external vision off (`EKF2_EV_CTRL 0`, `EKF2_HGT_REF 1`). |
 | LAND | AUTO_LAND at the current position (0.7 m/s near the ground) until touchdown and disarm, then DONE. |
 
 An abort during ROUTE goes through the same landing handover, so the vehicle always lands on GNSS: hold, GNSS back on beside external vision without its position (`landing_overlap`), external vision off once EKF2 fuses GNSS, land. Abort reasons appear in `mission_result.json` (`failure`), e.g. `map_initialization_timeout`, `route_switch_timeout`, `route_timeout`, `px4_failsafe`.
@@ -87,7 +87,7 @@ An abort during ROUTE goes through the same landing handover, so the vehicle alw
 - a PX4 failsafe, including a geofence breach: the supervisor sets `GF_MAX_HOR_DIST` (farthest route point from the launch + 100 m) and `GF_MAX_VER_DIST` (hold height + 60 m) before arming (`geofence` in `configs/sim/px4.json`; `GF_ACTION 2` hold);
 - `--ev-watchdog-s S` (off by default): the newest estimator output is older than S seconds;
 - `--gnss-fallback-at-route-s S` (tests): S seconds into ROUTE.
-`drivers/closedloop/fly.py` passes both options and scores the fallback (`gnss_fallback`: time until EKF2 fuses GNSS, PX4's position and height resets, the estimate error when it started, the vehicle's movement until the landing command).
+`geovins/fly.py` passes both options and scores the fallback (`gnss_fallback`: time until EKF2 fuses GNSS, PX4's position and height resets, the estimate error when it started, the vehicle's movement until the landing command).
 
 ## Route estimator contract
 
@@ -149,7 +149,7 @@ A sensor recorder is started as `EXE RUN_DIR SCORE_DIR` together with the simula
 ## Smoke test
 
 ```bash
-PX4_ROOT=... XRCE_AGENT=... scripts/smoke/sim.sh            # KHU R1, recording mode, ROUTE cut after 90 s
+PX4_ROOT=... scripts/smoke/sim.sh                           # KHU R1, recording mode, ROUTE cut after 90 s
 ```
 
 It flies takeoff, hold, mission start, 90 s of ROUTE and landing with the stub estimator, checks phases, mission progress, GNSS and ground-truth records, and reports any simulator process that is still alive.

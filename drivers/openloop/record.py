@@ -18,7 +18,7 @@ Afterwards the bundle is exported (``regain.recording.export_bundle``) and check
 
     release.json  input/  exchange/  scoring/  runtime/
 
-Environment: the simulator's (``PX4_ROOT``, optionally ``PX4_BUILD``, ``XRCE_AGENT``; see
+Environment: the simulator's (``PX4_ROOT``, optionally ``PX4_BUILD``; see
 sim/launch/launch_route.py) and ``REGAIN_PYTHON``, a Python with PyTorch for the live estimator (default: this
 interpreter). The launcher takes the desktop Gazebo lock itself.
 """

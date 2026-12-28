@@ -35,7 +35,7 @@ if git -C "$target" apply --check -R "$patch" 2>/dev/null; then
     echo "px4.patch is already applied"
 else
     git -C "$target" apply --index "$patch"
-    # PX4's build refuses submodules that are not committed (the patch adds Micro-XRCE-DDS-Client-v3).
+    # Commit the patch so that PX4's build sees a clean tree at a known commit.
     git -C "$target" -c user.name=REGAIN -c user.email=regain@localhost commit -q -m "px4.patch"
 fi
 git -C "$target" submodule sync --recursive
