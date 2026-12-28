@@ -31,6 +31,7 @@ import fcntl
 import json
 import math
 import os
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -154,6 +155,26 @@ def route_settings(opt):
         initialization_timeout_s=float(opt.initialization_timeout_s or defaults["initialization_timeout_s"]))
 
 
+STALE_ASSET_URI = re.compile(r"file://[^<\s]*/environments/[^/<\s]+/environment_assets")
+
+
+def link_environment_model(model_dir, target):
+    """The world's environment model in ``target``. Some environment models of the REGAIN dataset (the UAVScenes ones)
+    still name their heightmap and meshes by absolute URIs under the asset store they were exported from
+    (``file:///data/gazebo_assets/.../environment_assets``), which no longer exists; their ``model.sdf`` is rewritten
+    into the flight folder with those URIs pointing at the dataset's ``environment_assets`` and the other entries are
+    linked. Models with relative URIs are linked as they are. The dataset is never modified."""
+    text = (model_dir / "model.sdf").read_text()
+    if not STALE_ASSET_URI.search(text):
+        target.symlink_to(model_dir)
+        return
+    target.mkdir()
+    for entry in model_dir.iterdir():
+        if entry.name != "model.sdf":
+            (target / entry.name).symlink_to(entry)
+    (target / "model.sdf").write_text(STALE_ASSET_URI.sub("file://" + str(model_dir.parent), text))
+
+
 def run(opt):
     settings = route_settings(opt)
     px4_root = Path(opt.px4_root or os.environ.get("PX4_ROOT") or "").expanduser()
@@ -191,7 +212,7 @@ def run(opt):
     gz_models = root / "gz_models"
     camera_name, camera = load_profile(ROOT / "configs/sim/camera_profiles.json", opt.camera_profile)
     build_model_dir(SIM / "px4/models", gz_models, camera_name, camera)
-    (gz_models / world).symlink_to(resolution.model_dir)
+    link_environment_model(Path(resolution.model_dir), gz_models / world)
     local_sdf = root / f"{world}.sdf"
     pad = mission_dir / "takeoff_pad.json"
     local_world(resolution, local_sdf, pad if settings["takeoff_pad"] else None)
