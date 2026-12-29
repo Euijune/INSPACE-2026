@@ -77,8 +77,9 @@ def test_imu_bias_restorer_adds_back_ekf2_biases():
     class Scaled(object):
         def __init__(self, ms, acc, gyro):
             self.time_boot_ms = ms
-            self.xacc, self.yacc, self.zacc = (int(round(a * 1000. / ONE_G)) for a in acc)
-            self.xgyro, self.ygyro, self.zgyro = (int(round(g * 1000.)) for g in gyro)
+            # PX4 casts to int16 (cut toward zero), SCALED_IMU.hpp
+            self.xacc, self.yacc, self.zacc = (int(a * 1000. / ONE_G) for a in acc)
+            self.xgyro, self.ygyro, self.zgyro = (int(g * 1000.) for g in gyro)
 
     rng = random.Random(1)
     r = ImuBiasRestorer(tau_accel_s=0.5, tau_gyro_s=0.1)
@@ -95,3 +96,29 @@ def test_imu_bias_restorer_adds_back_ekf2_biases():
     assert r.paired == 2500 and r.unpaired == 0
     assert all(abs(o - a) < 0.01 for o, a in zip(out[0], true_acc))
     assert all(abs(b - e) < 0.0003 for b, e in zip(r.gyro_bias, gyro_bias))
+
+
+def test_imu_bias_restorer_has_no_quantization_mean():
+    """PX4 cuts SCALED_IMU toward zero; the restored vertical acceleration (about -1 g in FRD) keeps no 0.5 mG offset."""
+    from regain.px4_mavlink import ImuBiasRestorer, ONE_G, dequantize
+    import random
+
+    assert (dequantize(3), dequantize(-3), dequantize(0)) == (3.5, -3.5, 0.)
+
+    class Scaled(object):
+        def __init__(self, ms, acc, gyro):
+            self.time_boot_ms = ms
+            self.xacc, self.yacc, self.zacc = (int(a * 1000. / ONE_G) for a in acc)
+            self.xgyro, self.ygyro, self.zgyro = (int(g * 1000.) for g in gyro)
+
+    rng = random.Random(2)
+    r = ImuBiasRestorer(tau_accel_s=0.5, tau_gyro_s=0.1)
+    errors = []
+    for k in range(5000):
+        t_us = 1000000 + 4000 * k
+        acc = (0.05 + rng.gauss(0., 0.02), -0.03 + rng.gauss(0., 0.02), -ONE_G + rng.gauss(0., 0.02))
+        out = r.restore(t_us, acc, (0., 0., 0.))           # EKF2 biases zero: the restored value should be the input
+        r.on_scaled(Scaled(t_us // 1000 + 1, acc, (0., 0., 0.)))
+        if k > 1000:
+            errors.append(out[0][2] - acc[2])
+    assert abs(sum(errors) / len(errors)) < 0.0008       # cut toward zero without dequantize: +0.0049 m/s^2

@@ -24,8 +24,10 @@ def read_csv(path):
 def truth_positions(path):
     """(time_s, xyz) of ``ground_truth.csv`` (map ENU body position)."""
     rows = read_csv(path)
-    t = np.array([int(r['timestamp_sample_us']) / 1e6 for r in rows])
-    xyz = np.array([[float(r[k]) for k in ('east_m', 'north_m', 'up_m')] for r in rows]).reshape(-1, 3)
+    t = np.array([int(r['timestamp_sample_us']) / 1e6 for r in rows], float)
+    xyz = np.array([[float(r[k]) for k in ('east_m', 'north_m', 'up_m')] for r in rows], float).reshape(-1, 3)
+    if not len(t):
+        return t, xyz
     order = np.argsort(t, kind='stable')
     t, xyz = t[order], xyz[order]
     keep = np.r_[True, np.diff(t) > 0]
@@ -37,6 +39,8 @@ def position_error(times, xyz, truth_csv, begin_s=None, end_s=None):
     times = np.asarray(times, float)
     xyz = np.asarray(xyz, float).reshape(-1, 3)
     tt, txyz = truth_positions(truth_csv)
+    if len(tt) < 2:   # the simulation never ran (no truth recorded)
+        return dict(samples=0, rmse_2d_m=None, rmse_3d_m=None)
     inside = np.ones(len(times), bool)
     if begin_s is not None:
         inside &= times >= begin_s

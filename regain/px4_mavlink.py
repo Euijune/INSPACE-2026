@@ -155,6 +155,13 @@ def imu_sample(msg, local_time_us):
     return sample
 
 
+def dequantize(value):
+    """Middle of the step of an integer that PX4 cut toward zero from a float (``(int16_t)x``): n + 0.5 sign(n); 0 for 0
+    (whose step, -1 to 1, is centred on 0)."""
+    value = int(value)
+    return value + .5 if value > 0 else (value - .5 if value < 0 else 0.)
+
+
 class ImuBiasRestorer(object):
     """EKF2's accelerometer and gyro bias estimates, put back onto HIGHRES_IMU.
 
@@ -162,8 +169,10 @@ class ImuBiasRestorer(object):
     accelerometer bias by tenths of m/s^2 within seconds, the gyro bias (yaw axis above all) by 1-2 mrad/s over tens of
     seconds, more after an EKF2 source switch. A visual-inertial filter takes either for motion; a yaw-rate error of
     2 mrad/s alone turns the heading by several degrees in a minute. SCALED_IMU carries the same ``vehicle_imu``
-    sample without the subtraction, but in whole mG, mrad/s and ms. Their difference for the same sample is EKF2's bias
-    plus quantization; its exponential mean (PX4 time; time constant ``tau_accel_s`` for the accelerometer,
+    sample without the subtraction, but in whole mG, mrad/s and ms, cut toward zero by PX4's integer cast
+    (``SCALED_IMU.hpp``); ``dequantize`` takes the middle of each step, so the quantization has no mean (left as cut, the
+    vertical axis, which always holds about 1 g, was 0.5 mG = 0.0049 m/s^2 short in every flight). The difference for
+    the same sample is then EKF2's bias plus a zero-mean quantization; its exponential mean (PX4 time; time constant ``tau_accel_s`` for the accelerometer,
     ``tau_gyro_s`` for the gyro) is added back to every HIGHRES_IMU sample. A shorter time constant follows a moving
     bias with less delay and averages fewer quantization steps.
     MAVLink has no message with the biases themselves."""
@@ -207,8 +216,8 @@ class ImuBiasRestorer(object):
         self.pending = None
         self.paired += 1
         self.lag_ms[lag_ms] = self.lag_ms.get(lag_ms, 0) + 1
-        scaled = (msg.xacc * ONE_G / 1000., msg.yacc * ONE_G / 1000., msg.zacc * ONE_G / 1000.,
-                  msg.xgyro / 1000., msg.ygyro / 1000., msg.zgyro / 1000.)
+        scaled = tuple(dequantize(v) * k for v, k in zip(
+            (msg.xacc, msg.yacc, msg.zacc, msg.xgyro, msg.ygyro, msg.zgyro), (ONE_G / 1000.,) * 3 + (1e-3,) * 3))
         diff = [a - b for a, b in zip(scaled, accel + gyro)]
         if self.bias is None:
             self.bias = diff
