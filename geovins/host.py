@@ -70,6 +70,14 @@ class ImuIntake(object):
                         max_depth=self.max_depth, waiting=len(self.buffer))
 
 
+def decode_frame(jpeg, grayscale, shape):
+    """Camera JPEG to the image the host takes: grayscale (``grayscale``) or BGR, of ``shape`` (height, width)."""
+    image = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_GRAYSCALE if grayscale else cv2.IMREAD_COLOR)
+    if image is None or image.shape[:2] != tuple(shape):
+        raise ValueError('undecodable or wrongly sized camera frame')
+    return image
+
+
 def parse_known_start(payload):
     """Known start (EKF2 position and heading at the hold start); None when it is not a sensor-only seed."""
     try:

@@ -20,9 +20,10 @@ supervisor's arguments and input files.
    desktop, whose configuration message must name the same flight (wire format: ``geovins/link.py``).
    The desktop sends only camera frames (a stand-in for the C270); the board sends back the mission events (``M``),
    the landing deadline after an abort (``G``), the mission result (``D``) and its status (``Q``).
-4. Threads: the PX4 reader, the image reader (keep-last-1) and the control reader. The main thread feeds PX4 messages
-   to the supervisor, ticks it every 50 ms, drains the IMU into the filter, processes the newest frame once the IMU
-   covers it and sends external vision until the waypoints end or a GNSS fallback.
+4. Threads: the PX4 reader, the image reader (keeps the newest JPEG and does not decode it) and the control reader.
+   The main thread feeds PX4 messages to the supervisor, ticks it every 50 ms, drains the IMU into the filter, decodes
+   the newest frame (grayscale unless ``link.decode_grayscale`` is false), processes it once the IMU covers it and sends
+   external vision until the waypoints end or a GNSS fallback.
 
 Clock: PX4's time (HIGHRES_IMU ``time_usec``), which in SITL lockstep is the simulation time of the camera stamps.
 Outputs in ``--out``: the host tables (``geovins.host``), ``filter/``, ``mission/`` (supervisor records),
@@ -196,6 +197,7 @@ def run(flight, out, device):
     from regain.filter.estimator import JointOptions
     from regain.px4_mavlink import Px4Link, StreamStats, imu_flu, local_us
     from geovins.estimator import GeovinsEstimator
+    from geovins import host as host_module
     from geovins.host import GeovinsHost
     from geovins.matcher import MatcherClient
     settings = flight['link']
@@ -210,6 +212,7 @@ def run(flight, out, device):
         raise FileNotFoundError('native_geovins or joint_init is not built in ' + str(paths.build() / 'bin'))
     joint = JointOptions.from_dict(config.filter_settings()['joint_init'])
     cal = flight['calibration']
+    frame_shape = (int(cal['height']), int(cal['width']))
     core = GeovinsEstimator(out / 'filter', cal, flight['launch_position_map_m'], float(flight['launch_yaw_enu_rad']),
                             session, joint)
     clock = SimClock()
@@ -366,22 +369,15 @@ def run(flight, out, device):
             done.set()
 
     def image_reader():
-        import cv2
-        import numpy as np
+        # Keep only the newest JPEG: the reader never decodes, so it keeps up with 30 frames per second and no
+        # backlog builds in the socket buffers; the main thread decodes the frame it takes (about 10 per second).
         try:
             while not done.is_set():
                 capture_us, sent_us, jpeg, _ = link.receive_frame(image)
-                # every frame in grayscale (8 ms on the Xavier against 18 ms in color, bench/jpeg_decode_2026-12-24);
-                # the host decodes the JPEG in color only for map keyframes
-                # (link.decode_grayscale false: every frame in color, as in the thesis flights)
-                decoded = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8),
-                                       cv2.IMREAD_GRAYSCALE if decode_gray else cv2.IMREAD_COLOR)
-                if decoded is None or decoded.shape[:2] != (cal['height'], cal['width']):
-                    raise ValueError('undecodable or wrongly sized camera frame')
                 with slot_lock:
                     if slot[0] is not None:
                         counts['image_replaced'] += 1
-                    slot[0] = (capture_us, clock(), decoded, jpeg)
+                    slot[0] = (capture_us, clock(), jpeg)
                 counts['image_received'] += 1
         except Exception as exc:
             if not done.wait(1.):   # the desktop closes the image connection right after the end message
@@ -449,9 +445,14 @@ def run(flight, out, device):
             host.idle()
             with slot_lock:
                 frame, slot[0] = slot[0], None
+            if frame is not None and (host.failed or core.stopped):
+                frame = None   # nothing to estimate any more: do not decode
             if frame is not None:
                 counts['image_taken'] += 1
-                host.on_image(frame)
+                capture_us, deliver_us, jpeg = frame
+                # grayscale (8 ms on the Xavier against 18 ms in color, bench/jpeg_decode_2026-12-24); the host decodes
+                # the JPEG in color only for map keyframes (link.decode_grayscale false: color, as in the thesis flights)
+                host.on_image((capture_us, deliver_us, host_module.decode_frame(jpeg, decode_gray, frame_shape), jpeg))
             report()
             if frame is None:
                 host.intake.wait(0.002)
