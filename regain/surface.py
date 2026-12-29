@@ -20,14 +20,15 @@ SURFACE_KEYS = ('dop_path', 'dsm_path', 'offset')
 
 
 def load_surface_config(path_or_dict):
-    """Read a surface description; relative raster paths are resolved against ``REGAIN_DATA``."""
+    """Read a surface description; relative raster paths are resolved against ``REGAIN_DATA``, ``inspace:`` paths against
+    ``INSPACE_DATA`` (``regain.paths.dataset_path``)."""
     config = dict(path_or_dict) if isinstance(path_or_dict, dict) else json.loads(Path(path_or_dict).read_text())
     missing = [key for key in SURFACE_KEYS if key not in config]
     if missing:
         raise ValueError('surface description lacks ' + ', '.join(missing))
     for key in ('dop_path', 'dsm_path', 'building_mask_path'):
         if config.get(key):
-            config[key] = str(paths.data_path(config[key]))
+            config[key] = str(paths.dataset_path(config[key]))
     offset = config['offset']
     if isinstance(offset, dict):
         offset = [offset['east'], offset['north'], offset['up']]

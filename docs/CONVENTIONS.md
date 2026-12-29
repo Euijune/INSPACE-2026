@@ -32,6 +32,8 @@ Build outputs go to `build/` and run outputs to `$REGAIN_RUNS`; both are outside
   - `REGAIN_BOARD_PYTHON` / `REGAIN_BOARD_TORCH_PYTHON`: Python interpreters on the board.
 - Data layout under `$REGAIN_DATA` (subfolders are added by area as needed): `maps/`, `environments/`, `cameras/`, `weights/`, `routes/`, `recordings/`, `aerialvl/`.
 - Data is never copied into the repository. The code reads the REGAIN dataset at `$REGAIN_DATA` (default `/data/regain_dataset`, on the desktop and on the board). `scripts/board/sync_data.sh` copies the part the board reads (array-backed maps, weights, GeoVINS tiles) from the desktop.
+- The REGAIN dataset is shared with the thesis code and is never changed from here. Data that only INSPACE uses lives in `$INSPACE_DATA` (default `data/` in the repository root, not in git; on the desktop a link to `/data2/inspace-2026-data`, on the board a folder that `deploy.sh` leaves alone). Surface descriptions name such files `inspace:<path>`. `scripts/data/inspace_maps.py` builds them and `scripts/board/sync_inspace_data.sh` copies their array form to the board.
+- Map surfaces: the four UAVScenes regions (AMtown, AMvalley, HKairport, HKisland) use the 0.1 m DSM rendered from the UAVScenes LiDAR mesh, the surface the Gazebo camera sees (`$INSPACE_DATA/maps/<region>/dsm_010m.tif`). For AMtown this replaces the 0.5 m collision DEM of the dataset (`maps/amtown/dsm.tif`), which the thesis runs keep; for the other three regions the file is the same as the dataset's. KHU, Jeju and Yeongdeungpo use the dataset's DSM.
 
 ## Code
 

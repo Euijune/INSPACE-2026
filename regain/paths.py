@@ -5,6 +5,8 @@ this repository holds an absolute path:
 
 - ``REGAIN_ROOT``: repository root (default: the parent of this package).
 - ``REGAIN_DATA``: data root (default ``/data/regain_dataset``, the same path on the desktop and the board).
+- ``INSPACE_DATA``: data that only INSPACE uses (default: ``data/`` in the repository root, not in git; on the desktop a
+  link to /data2, on the board a folder). Surface descriptions name its files ``inspace:<relative path>``.
 - ``REGAIN_RUNS``: run output root (default ``~/regain_runs``).
 - ``REGAIN_BOARD``: ssh target of the Jetson Xavier NX, an ~/.ssh/config alias or user@host (default ``xavier``).
 - ``REGAIN_BOARD_ROOT``: repository copy on the board (default ``~/REGAIN``).
@@ -35,6 +37,22 @@ def root():
 def data():
     """Data root (the REGAIN dataset)."""
     return _directory('REGAIN_DATA', '/data/regain_dataset')
+
+
+def inspace_data():
+    """Data that only INSPACE uses (``scripts/data/inspace_maps.py``), kept apart from the shared REGAIN dataset."""
+    return _directory('INSPACE_DATA', str(root() / 'data'))
+
+
+INSPACE_PREFIX = 'inspace:'
+
+
+def dataset_path(relative):
+    """``inspace:<path>`` under ``INSPACE_DATA``; anything else as ``data_path``."""
+    relative = str(relative)
+    if relative.startswith(INSPACE_PREFIX):
+        return inspace_data() / relative[len(INSPACE_PREFIX):]
+    return data_path(relative)
 
 
 def runs():

@@ -1,6 +1,6 @@
 {
   "dop_path": "maps/hkairport/dop.tif",
-  "dsm_path": "maps/hkairport/dsm.tif",
+  "dsm_path": "inspace:maps/hkairport/dsm_010m.tif",
   "offset": [
     500000.0,
     1000000.0,

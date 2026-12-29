@@ -22,6 +22,7 @@ From the desktop, with `REGAIN_BOARD` set to the board's ssh target (an `~/.ssh/
 ```bash
 scripts/board/deploy.sh                                  # rsync the repository to ~/REGAIN (build/, runs/ untouched)
 scripts/board/sync_data.sh    # maps, weights and tiles the board reads -> /data/regain_dataset on the board
+REGAIN_BOARD_ROOT='~/INSPACE-2026' scripts/board/sync_inspace_data.sh   # INSPACE-only maps -> ~/INSPACE-2026/data
 ssh $REGAIN_BOARD 'cd ~/REGAIN && scripts/board/build.sh'        # native_regain (~11 min), joint_init, ALIKED op
 geovins/deploy.sh                                        # GeoVINS† board code and native_geovins (docs/geovins.md)
 ```

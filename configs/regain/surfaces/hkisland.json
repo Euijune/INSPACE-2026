@@ -1,6 +1,6 @@
 {
   "dop_path": "maps/hkisland/dop.tif",
-  "dsm_path": "maps/hkisland/dsm.tif",
+  "dsm_path": "inspace:maps/hkisland/dsm_010m.tif",
   "offset": [
     500000.0,
     1000000.0,

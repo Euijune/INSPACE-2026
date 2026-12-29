@@ -22,7 +22,7 @@ for argument in "$@"; do
 done
 ssh_command="ssh -T -o BatchMode=yes -o ConnectTimeout=8 ${REGAIN_BOARD_SSH_OPTIONS:-}"
 rsync "${options[@]}" -e "$ssh_command" \
-    --exclude '/.git/' --exclude '/build/' --exclude '/runs/' --exclude '/.board.lock' \
+    --exclude '/.git/' --exclude '/build/' --exclude '/runs/' --exclude '/data' --exclude '/.board.lock' \
     --exclude '__pycache__/' --exclude '*.pyc' --exclude '.pytest_cache/' --exclude '*.egg-info/' \
     "$root/" "$board:$remote/"
 echo "deployed $root to $board:$remote"

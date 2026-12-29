@@ -1,6 +1,6 @@
 {
   "dop_path": "maps/amvalley/dop.tif",
-  "dsm_path": "maps/amvalley/dsm.tif",
+  "dsm_path": "inspace:maps/amvalley/dsm_010m.tif",
   "offset": [
     500000.0,
     1000000.0,
